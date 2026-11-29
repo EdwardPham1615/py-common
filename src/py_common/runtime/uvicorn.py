@@ -126,7 +126,7 @@ def run_uvicorn(
     proxy headers and three things quietly go wrong: ``scope["scheme"]`` stays
     ``http`` and HSTS is never emitted, and every anonymous caller shares the
     ingress address in access logs and rate-limit buckets. See "Deploying behind
-    a proxy" in the README.
+    a proxy" in ``http/middleware/README.md``.
 
     ``drain_delay_seconds`` keeps the server accepting traffic for that long
     after SIGTERM, with readiness failing, so load balancers can take the

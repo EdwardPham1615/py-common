@@ -115,7 +115,7 @@ class ServerSettings(BaseModel):
     # Peers whose X-Forwarded-* headers uvicorn should trust. Its own default is
     # 127.0.0.1, which never matches a Kubernetes ingress pod — until this is
     # set, HSTS is never emitted and every anonymous caller shares one
-    # rate-limit bucket. See "Deploying behind a proxy" in the README.
+    # rate-limit bucket. See "Deploying behind a proxy" in http/middleware/README.md.
     forwarded_allow_ips: str | None = None
 
     # Keep serving for this long after SIGTERM, with readiness failing, so load
@@ -301,7 +301,7 @@ class KeycloakSettings(BaseModel):
     #
     # Each value has to exist as a client scope in the realm and be assigned to
     # this client as an *optional* one; Keycloak answers `invalid_scope`
-    # otherwise. See README's "Scoping a service token".
+    # otherwise. See "Scoping a service token" in security/README.md.
     token_scope: str | None = None
 
     # Client ids allowed to have obtained the token, read from `azp`. Empty
