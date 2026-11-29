@@ -8,6 +8,15 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `Worker(..., startup_check=None)`: a function run with the settings in the worker's
+  main process (`worker_init`) and in beat (`beat_init`). An `Exception` from it is logged
+  as `worker_startup_check_failed` and stops the process with
+  `SystemExit("refusing to start: ...")`. A receiver that raises on its own does not stop
+  anything, because Celery's `Signal.send` swallows the exception. If your service has its
+  own `worker_init`/`beat_init` receiver for this, replace it with `startup_check=`.
+
 ## [0.4.1] - 2026-11-06
 
 ### Changed
