@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+
 import pytest
 from fastapi import FastAPI
 
@@ -153,3 +156,87 @@ async def test_a_resource_without_a_shutdown_hook_is_skipped() -> None:
         pass
 
     assert events == ["start:readonly", "start:db", "stop:db"]
+
+
+# -- a resource that is an async context manager ---------------------------------------
+
+
+def _context(
+    events: list[str], *, fail_enter: bool = False
+) -> Callable[[], AbstractAsyncContextManager[str]]:
+    @asynccontextmanager
+    async def pool() -> AsyncIterator[str]:
+        if fail_enter:
+            raise RuntimeError("cannot connect")
+        events.append("enter")
+        try:
+            yield "the pool"
+        except BaseException as exc:
+            events.append(f"exit with {exc}")
+            raise
+        events.append("exit")
+
+    return pool
+
+
+async def test_a_context_is_entered_at_startup_and_exited_at_shutdown() -> None:
+    events: list[str] = []
+    app = FastAPI()
+    resource = LifespanResource.from_context(
+        "pool", _context(events), on_enter=lambda pool: setattr(app.state, "pool", pool)
+    )
+
+    async with build_lifespan([resource, _resource("after", events)])(app):
+        assert app.state.pool == "the pool"
+        assert events == ["enter", "start:after"]
+
+    assert events == ["enter", "start:after", "stop:after", "exit"]
+
+
+async def test_a_failing_on_enter_exits_the_context_before_the_error_propagates() -> None:
+    events: list[str] = []
+
+    def refuse(pool: str) -> None:
+        raise RuntimeError("no tools")
+
+    resource = LifespanResource.from_context("pool", _context(events), on_enter=refuse)
+
+    with pytest.raises(RuntimeError, match="no tools"):
+        async with build_lifespan([resource])(FastAPI()):
+            pass
+
+    assert events == ["enter", "exit with no tools"]
+
+
+async def test_a_later_resource_failing_exits_the_context() -> None:
+    events: list[str] = []
+    resource = LifespanResource.from_context("pool", _context(events))
+    broken = _resource("broken", events, fail_startup=True)
+
+    with pytest.raises(RuntimeError, match="broken failed"):
+        async with build_lifespan([resource, broken])(FastAPI()):
+            pass
+
+    assert events == ["enter", "exit"]
+
+
+async def test_a_context_that_cannot_be_entered_is_not_exited() -> None:
+    events: list[str] = []
+    resource = LifespanResource.from_context("pool", _context(events, fail_enter=True))
+
+    with pytest.raises(RuntimeError, match="cannot connect"):
+        async with build_lifespan([resource])(FastAPI()):
+            pass
+
+    assert events == []
+
+
+async def test_the_lifespan_can_run_twice_with_a_fresh_context() -> None:
+    events: list[str] = []
+    lifespan = build_lifespan([LifespanResource.from_context("pool", _context(events))])
+
+    for _ in range(2):
+        async with lifespan(FastAPI()):
+            pass
+
+    assert events == ["enter", "exit", "enter", "exit"]

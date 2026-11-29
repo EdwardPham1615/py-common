@@ -16,6 +16,25 @@ versioning follows [Semantic Versioning](https://semver.org/).
   `SystemExit("refusing to start: ...")`. A receiver that raises on its own does not stop
   anything, because Celery's `Signal.send` swallows the exception. If your service has its
   own `worker_init`/`beat_init` receiver for this, replace it with `startup_check=`.
+- `LifespanResource.from_context(name, factory, on_enter=None)`: a resource that is an
+  async context manager (a connection pool, LangGraph's checkpointer), entered at startup
+  and exited at shutdown. `on_enter` receives what it yields. If `on_enter` raises, the
+  context manager is exited before the error propagates, which a hand-written
+  `AsyncExitStack` resource had to remember to do because `build_lifespan` only shuts down
+  resources whose startup returned.
+- `DatabaseSettings.libpq_dsn`: the same URL as `sync_dsn` without SQLAlchemy's driver
+  suffix (`postgresql://...`), for psycopg or LangGraph's `AsyncPostgresSaver` directly.
+
+### Changed
+
+- **A worker logging JSON writes only JSON.** A spawned pool child no longer logs
+  `child process ... calling self.run()` in Celery's text format before it has this
+  library's logging (Celery hands every child that format through `_MP_FORK_LOG*`
+  environment variables, which the worker now drops before the pool starts), and the
+  shutdown notices Celery prints from its signal handlers (`worker: Warm shutdown
+  (MainProcess)`) are ECS lines instead of text between blank lines. Run with
+  `celery --quiet` to drop the start-up banner as well. `json_logs=False` keeps Celery's
+  output as it was.
 
 ## [0.4.1] - 2026-11-06
 

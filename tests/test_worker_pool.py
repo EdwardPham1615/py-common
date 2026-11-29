@@ -197,3 +197,36 @@ def test_a_failing_startup_check_stops_a_real_worker_and_beat(
     ]
     assert refused, f"the refusal is not an ECS line:\n{output[-2500:]}"
     assert refused[0]["service"]["name"] == f"app-{command}"
+
+
+@pytest.mark.parametrize("start_method", ["spawn", "fork"])
+def test_a_quiet_worker_writes_nothing_but_json_from_start_to_shutdown(
+    tmp_path: Path, start_method: str
+) -> None:
+    """Before: a spawned child's ``child process ... calling self.run()`` in Celery's text
+    format, and ``worker: Warm shutdown (MainProcess)`` between two blank lines."""
+    env = {
+        **os.environ,
+        "PROBE_DIR": str(tmp_path),
+        "PYTHONPATH": str(TESTS),
+        "PROBE_START_METHOD": start_method,
+        "PROBE_CONCURRENCY": "2",
+        "PROBE_QUIET": "1",
+    }
+    log_path = tmp_path / "worker.log"
+
+    with log_path.open("wb") as log:
+        worker = _probe("worker", env, log.fileno())
+        try:
+            assert _probe("send", env).wait(timeout=60) == 0
+            _wait_until(lambda: bool(SUCCEEDED.search(log_path.read_text())), 45)
+        finally:
+            _stop(worker)
+
+    output = log_path.read_text()
+    assert SUCCEEDED.search(output), f"the task never ran:\n{output[-2500:]}"
+    plain = [line for line in output.splitlines() if not line.startswith("{")]
+    assert plain == [], f"not JSON: {plain}"
+    shutdown = [json.loads(line) for line in output.splitlines() if "Warm shutdown" in line]
+    assert [rec["message"] for rec in shutdown] == ["worker: Warm shutdown (MainProcess)"]
+    assert shutdown[0]["service"]["name"] == "app-worker"

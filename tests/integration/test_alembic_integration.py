@@ -250,3 +250,12 @@ async def test_lifespan_resource_migrates_when_enabled(
     await resource.startup()
 
     assert _stamped_revision(settings) == "0002"
+
+
+async def test_psycopg_connects_with_the_libpq_dsn(settings: DatabaseSettings) -> None:
+    """What a LangGraph checkpointer or a plain psycopg pool is handed."""
+    import psycopg
+
+    async with await psycopg.AsyncConnection.connect(settings.libpq_dsn) as conn:
+        cursor = await conn.execute("SELECT current_user, current_database()")
+        assert await cursor.fetchone() == (settings.user, settings.db)

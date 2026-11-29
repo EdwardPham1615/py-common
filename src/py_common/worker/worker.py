@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
+import sys
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
 from billiard import current_process
 from celery import Celery, signals
+from ecs_logging import ECS_VERSION
 
 from py_common.logging import get_logger, setup_logging
 from py_common.utils import snowflake as _snowflake_module
@@ -21,6 +25,10 @@ from py_common.worker.runtime import WorkerHost, WorkerRuntime, scheduled_lock
 logger = get_logger(__name__)
 
 AsyncJob = Callable[..., Awaitable[Any]]
+
+# Celery sets these after logging is configured so a spawned child can log before it has
+# run any of our code; that child then writes a plain-text line into the JSON stream.
+_CHILD_LOG_ENV = ("_MP_FORK_LOGLEVEL_", "_MP_FORK_LOGFILE_", "_MP_FORK_LOGFORMAT_")
 
 
 class Worker:
@@ -68,6 +76,10 @@ class Worker:
       ``Exception`` a receiver raises, so a check that simply raised would let the
       process start anyway. Not run in pool children, in eager mode, or in a process
       that only imports this to send tasks.
+    * With ``json_logs``, nothing but JSON on the worker's output. A spawned child no
+      longer logs ``child process ... calling self.run()`` in Celery's text format before
+      it has this library's logging, and the shutdown notices Celery prints from its
+      signal handlers (``worker: Warm shutdown (MainProcess)``) are written as ECS lines.
     * Late acknowledgement, so a task running in a killed worker goes back on the
       queue. **Every task must therefore be safe to run twice.**
     """
@@ -327,13 +339,20 @@ class Worker:
         self._ensure_tracing()
 
     def _on_after_setup(self, instance: Any = None, **_: Any) -> None:
-        """Warn at start-up when the pool cannot fit under the id limit.
+        """Keep the output JSON, and warn when the pool cannot fit under the id limit.
+
+        Runs in the main process after Celery set up logging and before the pool starts,
+        which is the window in which the child log hack can still be taken away.
 
         Only a warning: Celery logs an exception raised from a signal and carries on, so
         raising here would not stop the worker. The child that is
         actually out of range logs and fails in :meth:`_ensure_snowflake`, and every id it
         then tries to make raises.
         """
+        if self._json_logs:
+            for key in _CHILD_LOG_ENV:
+                os.environ.pop(key, None)
+            self._say_as_ecs()
         if self._snowflake_base is None or instance is None:
             return
         autoscale = getattr(instance, "autoscale", None)
@@ -347,6 +366,36 @@ class Worker:
                 last=last,
                 limit=MAX_WORKER_ID,
             )
+
+    def _say_as_ecs(self) -> None:
+        """Make Celery's signal-handler prints ECS lines.
+
+        Celery writes them with a bare ``os.write`` because they run inside a signal
+        handler, where taking a logging lock the interrupted code may hold can deadlock.
+        So the line is built here and written the same way, not sent through logging.
+        """
+        import celery.apps.worker as celery_worker
+
+        write = getattr(celery_worker, "_original_os_write", os.write)
+        service = {"name": self._service_name(), "environment": self._environment()}
+
+        def say(msg: str, f: Any = sys.__stderr__) -> None:
+            if f is None or f.fileno() is None:
+                return
+            stamp = datetime.now(UTC).isoformat(timespec="microseconds").replace("+00:00", "Z")
+            line = json.dumps(
+                {
+                    "@timestamp": stamp,
+                    "log.level": "info",
+                    "message": msg.strip(),
+                    "ecs.version": ECS_VERSION,
+                    "log": {"logger": "celery.apps.worker"},
+                    "service": service,
+                }
+            )
+            write(f.fileno(), f"{line}\n".encode())
+
+        celery_worker.safe_say = say
 
     def _on_process_shutdown(self, **_: Any) -> None:
         self._close()
