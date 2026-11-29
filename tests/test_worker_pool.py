@@ -160,3 +160,40 @@ def test_beat_logs_under_its_own_service_name(tmp_path: Path) -> None:
     ]
     assert due, f"beat never logged a due task as ECS JSON:\n{output[-2500:]}"
     assert due[0]["service"]["name"] == "app-beat"
+
+
+@pytest.mark.parametrize(
+    ("command", "start_method"), [("worker", "spawn"), ("worker", "fork"), ("beat", "spawn")]
+)
+def test_a_failing_startup_check_stops_a_real_worker_and_beat(
+    tmp_path: Path, command: str, start_method: str
+) -> None:
+    """The other tests here run the same check passing, as the control."""
+    env = {
+        **os.environ,
+        "PROBE_DIR": str(tmp_path),
+        "PYTHONPATH": str(TESTS),
+        "PROBE_START_METHOD": start_method,
+        "PROBE_STARTUP_FAIL": "1",
+    }
+    log_path = tmp_path / f"{command}.log"
+
+    with log_path.open("wb") as log:
+        process = _probe(command, env, log.fileno())
+        try:
+            code = process.wait(timeout=60)
+        finally:
+            _stop(process)
+
+    output = log_path.read_text()
+    assert code == 1, f"exit {code}:\n{output[-2500:]}"
+    assert "refusing to start: PROBE_SECRET must be set outside dev" in output
+    assert " ready." not in output
+    assert "Sending due task" not in output
+    refused = [
+        json.loads(line)
+        for line in output.splitlines()
+        if line.startswith("{") and "worker_startup_check_failed" in line
+    ]
+    assert refused, f"the refusal is not an ECS line:\n{output[-2500:]}"
+    assert refused[0]["service"]["name"] == f"app-{command}"

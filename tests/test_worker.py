@@ -39,6 +39,7 @@ from py_common.worker import (
 
 _SIGNALS = (
     ("logging", signals.setup_logging),
+    ("worker_init", signals.worker_init),
     ("process_init", signals.worker_process_init),
     ("after_setup", signals.celeryd_after_setup),
     ("beat_init", signals.beat_init),
@@ -638,4 +639,102 @@ def test_the_parent_warns_when_the_pool_does_not_fit_under_the_limit(
 
     assert [log["event"] for log in logs] == (
         ["snowflake_worker_id_range_too_wide"] if too_wide else []
+    )
+
+
+# -- a startup check that really stops the process --------------------------------------
+#
+# Every test goes through the real signal, never the handler: Celery's Signal.send
+# swallows an Exception, so a handler that re-raised the check's own error would pass a
+# direct call and still let the worker start.
+
+
+def _refuse(settings: Any) -> None:
+    raise RuntimeError("HTTP__INTERNAL_API_KEY must be set outside dev")
+
+
+@pytest.fixture
+def quiet_logging(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Record setup_logging calls instead of reconfiguring structlog under capture_logs."""
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(worker_module, "setup_logging", lambda **kw: calls.append(kw))
+    return calls
+
+
+@pytest.mark.parametrize("signal", [signals.worker_init, signals.beat_init])
+def test_a_failing_startup_check_stops_the_worker_and_beat(
+    make_worker: Any, quiet_logging: list[dict[str, Any]], signal: Any
+) -> None:
+    make_worker("check-fails", startup_check=_refuse)
+
+    with structlog.testing.capture_logs() as logs, pytest.raises(SystemExit) as stopped:
+        signal.send(sender=None)
+
+    assert stopped.value.code == (
+        "refusing to start: HTTP__INTERNAL_API_KEY must be set outside dev"
+    )
+    assert [(log["event"], log["error_type"]) for log in logs] == [
+        ("worker_startup_check_failed", "RuntimeError")
+    ]
+
+
+def test_the_worker_logs_before_it_checks(
+    make_worker: Any, quiet_logging: list[dict[str, Any]]
+) -> None:
+    """worker_init comes before Celery sets up logging, so the refusal would otherwise
+    be written by an unconfigured logger: plain text in a JSON stream."""
+    order: list[str] = []
+    make_worker("check-order", startup_check=lambda _: order.append(f"check {len(quiet_logging)}"))
+
+    signals.worker_init.send(sender=None)
+
+    assert order == ["check 1"]
+
+
+def test_the_check_is_given_the_workers_settings(make_worker: Any) -> None:
+    seen: list[Any] = []
+    worker = make_worker("check-settings", startup_check=seen.append)
+
+    signals.beat_init.send(sender=None)
+
+    assert seen == [worker.settings]
+
+
+def test_a_refused_beat_starts_no_tracing(
+    monkeypatch: pytest.MonkeyPatch, make_worker: Any, quiet_logging: list[dict[str, Any]]
+) -> None:
+    started: list[dict[str, Any]] = []
+    monkeypatch.setattr("py_common.telemetry.setup_tracing", lambda **kw: started.append(kw))
+    make_worker("check-trace", settings=_traced_settings(), startup_check=_refuse)
+
+    with pytest.raises(SystemExit):
+        signals.beat_init.send(sender=None)
+
+    assert started == []
+
+
+def test_a_services_own_system_exit_keeps_its_code(make_worker: Any) -> None:
+    def leave(settings: Any) -> None:
+        raise SystemExit(3)
+
+    make_worker("check-exit", startup_check=leave)
+
+    with pytest.raises(SystemExit) as stopped:
+        signals.beat_init.send(sender=None)
+
+    assert stopped.value.code == 3
+
+
+@pytest.mark.parametrize("check", [None, lambda settings: None])
+def test_no_check_or_a_passing_one_changes_nothing(
+    make_worker: Any, quiet_logging: list[dict[str, Any]], check: Any
+) -> None:
+    make_worker("check-passes", startup_check=check)
+
+    signals.worker_init.send(sender=None)
+    signals.beat_init.send(sender=None)
+
+    # worker_init configures logging only when there is a check to log for.
+    assert [kw["service_name"] for kw in quiet_logging] == (
+        ["app-beat"] if check is None else ["app-worker", "app-beat"]
     )

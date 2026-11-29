@@ -44,12 +44,19 @@ class Settings(BaseAppSettings):
     )
 
 
+def _startup_check(settings: Settings) -> None:
+    # Passes unless a test asks it not to, so every other probe run is the control.
+    if os.getenv("PROBE_STARTUP_FAIL"):
+        raise RuntimeError("PROBE_SECRET must be set outside dev")
+
+
 worker = Worker(
     "probe",
     Settings(_env_file=None),
     include=["worker_probe_app"],
     # Beat's schedule, for the test that reads beat's logs: due every second.
     beat_schedule={"tick": {"task": "probe.touch", "schedule": 1.0}},
+    startup_check=_startup_check,
     broker_transport_options={
         "data_folder_in": str(PROBE_DIR / "broker"),
         "data_folder_out": str(PROBE_DIR / "broker"),

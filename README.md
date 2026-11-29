@@ -282,6 +282,9 @@ What `Worker` does so you do not have to find out in production:
 
 - **Beat has a name of its own.** Spans and log lines from beat carry `service.name` `<app_name>-beat` (`Worker(..., beat_service_name=...)` to change it), the pool's `<app_name>-worker`. Celery sets logging up before it announces beat, so the first few lines (the banner, `beat: Starting...`) still carry the worker name.
 - **Every pool process gets its own snowflake worker id,** when `settings` declares `snowflake` (below).
+- **A start-up check that actually stops the process.** `Worker(..., startup_check=check_runtime_settings)` runs `check(settings)` in the worker's main process before the pool starts, and in beat before it schedules anything. If it raises, the worker logs `worker_startup_check_failed` and exits with `refusing to start: <message>`, status 1.
+
+  Do not hook `worker_init` yourself with a check that raises: Celery's `Signal.send` catches any `Exception` a receiver raises, logs it, and lets the worker start anyway. `startup_check` turns the failure into `SystemExit`, the one thing that gets through. The message goes to the log and stderr, so name the setting in it, never its value. It does not run in pool children (the main process already checked), in eager mode, or in an API process that imports the worker only to send tasks; call the check yourself there. With `worker -B` it runs twice, once for the worker and once for beat, so keep it cheap and free of side effects.
 
 ### Snowflake ids in a worker
 

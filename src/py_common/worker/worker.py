@@ -62,6 +62,12 @@ class Worker:
       a replacement process the lowest free index, so a recycled child reuses its
       predecessor's id and two live processes never share one. ``configure_snowflake=False``
       leaves it to the service.
+    * ``startup_check(settings)``, if given, run in the main process before the pool
+      starts (``worker_init``) and in beat (``beat_init``). An ``Exception`` from it is
+      logged and becomes ``SystemExit``: Celery's ``Signal.send`` swallows any
+      ``Exception`` a receiver raises, so a check that simply raised would let the
+      process start anyway. Not run in pool children, in eager mode, or in a process
+      that only imports this to send tasks.
     * Late acknowledgement, so a task running in a killed worker goes back on the
       queue. **Every task must therefore be safe to run twice.**
     """
@@ -78,6 +84,7 @@ class Worker:
         json_logs: bool = True,
         beat_service_name: str | None = None,
         configure_snowflake: bool = True,
+        startup_check: Callable[[Any], None] | None = None,
         **conf: Any,
     ) -> None:
         # setdefault: an operator's explicit value wins. Must precede creating the app.
@@ -85,6 +92,7 @@ class Worker:
         self.name = name
         self.settings = settings
         self._runtime_factory = runtime_factory
+        self._startup_check = startup_check
         self._json_logs = json_logs
         self._runtime: WorkerRuntime | None = None
         self._traced = False
@@ -261,6 +269,7 @@ class Worker:
             signal.connect(handler, weak=False, dispatch_uid=f"py_common.worker.{self.name}.{what}")
 
         connect(signals.setup_logging, self._on_setup_logging, "logging")
+        connect(signals.worker_init, self._on_worker_init, "worker_init")
         connect(signals.worker_process_init, self._on_process_init, "process_init")
         connect(signals.beat_init, self._on_beat_init, "beat_init")
         connect(signals.celeryd_after_setup, self._on_after_setup, "after_setup")
@@ -284,6 +293,26 @@ class Worker:
             json_logs=self._json_logs,
         )
 
+    def _run_startup_check(self) -> None:
+        if self._startup_check is None:
+            return
+        try:
+            self._startup_check(self.settings)
+        except Exception as exc:
+            # SystemExit, a BaseException, is the one thing Signal.send lets through.
+            logger.error(
+                "worker_startup_check_failed", error=str(exc), error_type=type(exc).__name__
+            )
+            raise SystemExit(f"refusing to start: {exc}") from exc
+
+    def _on_worker_init(self, **_: Any) -> None:
+        if self._startup_check is None:
+            return
+        # Celery sends worker_init before it sets up logging; without this the refusal
+        # would be the one plain-text line in a JSON stream.
+        self._configure_logging()
+        self._run_startup_check()
+
     def _on_process_init(self, **_: Any) -> None:
         self._ensure_tracing()
         self._ensure_snowflake()
@@ -293,6 +322,8 @@ class Worker:
         # process is beat, so the logger is set up again now that the name is known.
         self._beat = True
         self._configure_logging()
+        # Before tracing, so a refused beat opens no exporter.
+        self._run_startup_check()
         self._ensure_tracing()
 
     def _on_after_setup(self, instance: Any = None, **_: Any) -> None:
