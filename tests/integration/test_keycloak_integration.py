@@ -19,7 +19,8 @@ container start, so there is no setup step: ``make infra-up`` is all of it. It
 holds two clients that differ by exactly one thing, a dedicated audience
 mapper, because that difference is what the audience tests below are built on.
 Keycloak rejects unknown JSON properties, so the file carries no comments of
-its own — this docstring and README's "Working on the Keycloak fixture" are
+its own — this docstring and "Working on the Keycloak fixture" in
+``src/py_common/security/README.md`` are
 where it is explained.
 """
 
@@ -377,8 +378,8 @@ async def test_a_requested_scope_reaches_a_has_scope_rule(
     transplanting every one of them, with their mappers, into the fixture: the
     thousand-line file this realm is hand-written to avoid being. ``phone`` is
     an optional scope Keycloak already assigns to every client, so it exercises
-    exactly the same mechanism for free. README's "Scoping a service token"
-    documents the real setup, including this trap.
+    exactly the same mechanism for free. "Scoping a service token" in the security
+    README documents the real setup, including this trap.
     """
     scoped = keycloak_settings.model_copy(update={"token_scope": "phone"})
     validator = KeycloakTokenValidator(settings=scoped)

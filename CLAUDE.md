@@ -167,11 +167,14 @@ because it runs under `--extra all`.
 | `testing` | `FakeUnitOfWork`, `InMemoryRepository`, JWT test-token factory, `assert_routes_protected` — the doubles and assertions this library ships for *consumers* to test against |
 | `lifecycle` (top-level module) | Process-wide draining flag (`begin_draining`/`is_draining`/`reset_draining`), shared by the HTTP and gRPC layers so both stop accepting traffic together. The only thing `py_common/__init__.py` re-exports besides `__version__`. |
 
-Read README.md's "Quick usage" and per-topic sections
-(Idempotency keys, Request body limits, Request timeouts, Graceful
-shutdown/draining, Pagination, ORM mixins) before touching those areas —
-each documents a specific failure mode the current design avoids, not just
-the API shape.
+Read README.md's "Quick usage", and the README of the module you are about to
+touch (`src/py_common/<module>/README.md`; the top-level README links them all)
+before touching it — the per-topic sections (Idempotency keys, Request body
+limits, Request timeouts in `http/middleware`; Graceful shutdown/draining in
+`runtime`; Pagination in `http`; ORM mixins in `persistence`) each document a
+specific failure mode the current design avoids, not just the API shape. When a
+change is consumer-visible, its documentation goes in that module's README, not
+the top-level one.
 
 ### Cross-cutting design decisions that shape the code
 
@@ -192,7 +195,7 @@ inconsistent:
   limiter and cache degrade gracefully (and mark the response as degraded in
   metrics) if Redis is unreachable. Idempotency keys are the deliberate
   exception: they fail closed (503) because a duplicate write is worse than a
-  rejected one — see README's "Idempotency keys".
+  rejected one — see "Idempotency keys" in `http/middleware/README.md`.
 - **Errors are Problem Details everywhere, uniformly.**
   `register_exception_handlers` converts `AppError`, FastAPI's
   `RequestValidationError`, `HTTPException`, and any unhandled exception into

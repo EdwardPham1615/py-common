@@ -47,7 +47,7 @@ def client_ip(scope: Scope) -> str | None:
     (``FORWARDED_ALLOW_IPS``) and ``scope["client"]`` becomes the real client —
     it defaults to ``127.0.0.1``, which never matches an ingress pod, so
     behind Kubernetes it stays the ingress address until you set it. See
-    "Deploying behind a proxy" in the README.
+    "Deploying behind a proxy" in this package's README.
 
     Shared by the access log and the rate-limit dependency so both agree on who
     the caller is.
