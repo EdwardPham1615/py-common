@@ -16,8 +16,11 @@ def main() -> None:
         # Spawn is what macOS uses; forcing it makes Linux CI exercise the same path.
         # Fork is Linux's default and has traps of its own.
         billiard.set_start_method(os.environ.get("PROBE_START_METHOD", "spawn"), force=True)
-        worker.celery.worker_main(
+        # --quiet drops Celery's banner, as a service logging JSON would run it.
+        quiet = ["--quiet"] if os.environ.get("PROBE_QUIET") else []
+        worker.celery.start(
             [
+                *quiet,
                 "worker",
                 "--pool=prefork",
                 f"--concurrency={os.environ.get('PROBE_CONCURRENCY', '1')}",

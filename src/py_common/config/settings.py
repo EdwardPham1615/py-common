@@ -247,7 +247,7 @@ class DatabaseSettings(BaseModel):
     auto_migrate: bool = False
     migrations_script_location: str = "alembic"
 
-    def _dsn(self, driver: str) -> str:
+    def _dsn(self, driver: str | None) -> str:
         # quote(), not quote_plus(): the latter is for query strings, where a
         # space means "+". In the userinfo part of a URL a "+" is a literal plus,
         # and no URL parser turns it back into a space -- so a password with a
@@ -255,7 +255,8 @@ class DatabaseSettings(BaseModel):
         # simply could not connect. safe="" so "/" and ":" are escaped too,
         # since either would otherwise end the userinfo early.
         auth = f"{quote(self.user, safe='')}:{quote(self.password, safe='')}"
-        return f"postgresql+{driver}://{auth}@{self.host}:{self.port}/{self.db}"
+        scheme = f"postgresql+{driver}" if driver else "postgresql"
+        return f"{scheme}://{auth}@{self.host}:{self.port}/{self.db}"
 
     @property
     def async_dsn(self) -> str:
@@ -264,6 +265,11 @@ class DatabaseSettings(BaseModel):
     @property
     def sync_dsn(self) -> str:
         return self._dsn("psycopg")
+
+    @property
+    def libpq_dsn(self) -> str:
+        """The same URL without SQLAlchemy's driver suffix, for psycopg or libpq itself."""
+        return self._dsn(None)
 
 
 class RedisSettings(BaseModel):

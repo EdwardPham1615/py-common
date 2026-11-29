@@ -75,10 +75,27 @@ def test_dsn_round_trips_through_a_url_parser(password: str) -> None:
     from sqlalchemy.engine import make_url
 
     db = DatabaseSettings(user="ap p", password=password)
-    for dsn in (db.async_dsn, db.sync_dsn):
+    for dsn in (db.async_dsn, db.sync_dsn, db.libpq_dsn):
         url = make_url(dsn)
         assert url.password == password
         assert url.username == "ap p"
+
+
+@pytest.mark.parametrize("password", ["p@ss w/ord", "a:b/c@d#e", "100%pure"])
+def test_the_libpq_dsn_is_read_back_by_libpq(password: str) -> None:
+    """psycopg hands the URL to libpq's own parser, which is not SQLAlchemy's."""
+    from psycopg.conninfo import conninfo_to_dict
+
+    db = DatabaseSettings(user="ap p", password=password, host="db", port=6543, db="orders")
+
+    assert db.libpq_dsn.startswith("postgresql://")
+    assert conninfo_to_dict(db.libpq_dsn) == {
+        "user": "ap p",
+        "password": password,
+        "host": "db",
+        "port": "6543",
+        "dbname": "orders",
+    }
 
 
 def test_keycloak_urls() -> None:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -27,6 +27,44 @@ class LifespanResource:
     name: str
     startup: StartupFn
     shutdown: ShutdownFn | None = None
+
+    @classmethod
+    def from_context[T](
+        cls,
+        name: str,
+        factory: Callable[[], AbstractAsyncContextManager[T]],
+        *,
+        on_enter: Callable[[T], None] | None = None,
+    ) -> LifespanResource:
+        """A resource that is an async context manager: entered at startup, exited at shutdown.
+
+        ``on_enter`` receives what the context manager yields (to put it on
+        ``app.state``, say). If it raises, the context manager is exited before the error
+        propagates: :func:`build_lifespan` only shuts down resources whose startup
+        returned, so a half-started one would otherwise leak its pool or connection.
+        Each startup enters a fresh context, so the lifespan can run more than once.
+        """
+        stack: AsyncExitStack | None = None
+
+        async def startup() -> None:
+            nonlocal stack
+            opened = AsyncExitStack()
+            value = await opened.enter_async_context(factory())
+            try:
+                if on_enter is not None:
+                    on_enter(value)
+            except BaseException as exc:
+                await opened.__aexit__(type(exc), exc, exc.__traceback__)
+                raise
+            stack = opened
+
+        async def shutdown() -> None:
+            nonlocal stack
+            opened, stack = stack, None
+            if opened is not None:
+                await opened.aclose()
+
+        return cls(name=name, startup=startup, shutdown=shutdown)
 
 
 def build_lifespan(

@@ -13,6 +13,7 @@ import os
 from collections.abc import Iterator
 from typing import Any
 
+import celery.apps.worker as celery_worker
 import pytest
 import structlog
 from celery import signals
@@ -73,6 +74,7 @@ def make_worker() -> Iterator[Any]:
     """Build Workers and take their signal handlers off again: Celery's signals are
     process-global, and a handler left behind would fire in every later test."""
     built: list[Worker] = []
+    say = celery_worker.safe_say
 
     def make(name: str = "t", settings: _Settings | None = None, **kwargs: Any) -> Worker:
         kwargs.setdefault("runtime_factory", _FakeRuntime)
@@ -87,6 +89,7 @@ def make_worker() -> Iterator[Any]:
             signal.disconnect(dispatch_uid=f"py_common.worker.{worker.name}.{what}")
         # beat_init is registered under its own uid too
         signals.beat_init.disconnect(dispatch_uid=f"py_common.worker.{worker.name}.beat_init")
+    celery_worker.safe_say = say
 
 
 def test_the_app_is_configured_for_reliable_json_work(make_worker: Any) -> None:
@@ -738,3 +741,44 @@ def test_no_check_or_a_passing_one_changes_nothing(
     assert [kw["service_name"] for kw in quiet_logging] == (
         ["app-beat"] if check is None else ["app-worker", "app-beat"]
     )
+
+
+# -- nothing but JSON on the worker's output --------------------------------------------
+
+
+@pytest.mark.parametrize("json_logs", [True, False])
+def test_spawned_children_are_not_handed_celerys_text_log_format(
+    monkeypatch: pytest.MonkeyPatch, make_worker: Any, json_logs: bool
+) -> None:
+    for key in worker_module._CHILD_LOG_ENV:
+        monkeypatch.setenv(key, "20")
+    make_worker("plain-env", json_logs=json_logs)
+
+    signals.celeryd_after_setup.send(sender="w@host", instance=None, conf=None)
+
+    left = [key for key in worker_module._CHILD_LOG_ENV if key in os.environ]
+    assert left == ([] if json_logs else list(worker_module._CHILD_LOG_ENV))
+
+
+def test_celerys_shutdown_notice_is_an_ecs_line(tmp_path: Any, make_worker: Any) -> None:
+    make_worker("plain-say")
+    signals.celeryd_after_setup.send(sender="w@host", instance=None, conf=None)
+    out = tmp_path / "out"
+
+    with out.open("w") as f:
+        celery_worker.safe_say("worker: Warm shutdown (MainProcess)", f)
+
+    [line] = out.read_text().splitlines()
+    record = json.loads(line)
+    assert record["message"] == "worker: Warm shutdown (MainProcess)"
+    assert record["ecs.version"] and record["@timestamp"].endswith("Z")
+    assert record["service"] == {"name": "app-worker", "environment": "dev"}
+
+
+def test_console_logs_keep_celerys_own_print(make_worker: Any) -> None:
+    original = celery_worker.safe_say
+    make_worker("plain-console", json_logs=False)
+
+    signals.celeryd_after_setup.send(sender="w@host", instance=None, conf=None)
+
+    assert celery_worker.safe_say is original
