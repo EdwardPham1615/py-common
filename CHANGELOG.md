@@ -8,6 +8,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-02
+
 ### Added
 
 - `Worker(..., startup_check=None)`: a function run with the settings in the worker's
@@ -35,6 +37,10 @@ versioning follows [Semantic Versioning](https://semver.org/).
   (MainProcess)`) are ECS lines instead of text between blank lines. Run with
   `celery --quiet` to drop the start-up banner as well. `json_logs=False` keeps Celery's
   output as it was.
+- The README is split: the top-level one keeps install, the module table and quick
+  usage, and each module's details moved to `src/py_common/<module>/README.md`. A link
+  to an anchor in the old README (`#idempotency-keys`, `#celery-workers`, ...) now lands
+  at the top of the page; follow the module table from there.
 
 ## [0.4.1] - 2026-11-06
 
