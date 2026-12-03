@@ -1,6 +1,7 @@
 # `py_common.utils`
 
-Small dependency-free helpers: ids, clocks, retries, a circuit breaker.
+Small dependency-free helpers: ids, clocks, retries, a circuit breaker, and money in
+ISO 4217 minor units.
 
 Part of [py-common](../../../README.md).
 
@@ -25,3 +26,42 @@ repeats an id.
 
 **Send them to browsers as strings.** A snowflake is routinely above 2**53, and
 `JSON.parse` rounds it silently.
+
+## Money
+
+Store an amount as a whole number of the currency's smallest unit (its **minor unit**),
+in a `BIGINT` column, next to the currency code. Never a float. Convert only where a
+payment provider sends or wants a decimal:
+
+```python
+from decimal import Decimal
+
+from pydantic import BaseModel
+
+from py_common.utils import CurrencyCode, from_minor_units, to_minor_units
+
+
+class Callback(BaseModel):
+    amount: Decimal  # not float
+    currency: CurrencyCode  # "vnd" -> "VND"; an unknown code fails validation
+
+
+to_minor_units(Decimal("19.99"), "USD")  # 1999
+from_minor_units(1999, "USD")  # Decimal("19.99")
+```
+
+- **Nothing is rounded.** `19.999` USD or `1.5` VND raises `ValueError`.
+- **`CURRENCY_DECIMALS` follows ISO 4217**, which payment providers use. Babel follows
+  CLDR, which is for display: it says 0 decimals for IDR where ISO says 2, so an amount
+  converted with it is 100 times wrong.
+- **The table is not the list of currencies you accept.** Keep that list in the service.
+
+## Phone numbers, countries, languages
+
+Use [`pydantic-extra-types`](https://github.com/pydantic/pydantic-extra-types) in the
+service; py-common does not wrap it. Three surprises, measured with 2.11.1:
+
+- The bare `PhoneNumber` type serialises as `tel:+84-912-345-678`. For `+84912345678`, use
+  `PhoneNumberValidator(number_format="E164")`.
+- A national number (`0912345678`) is refused unless you set `default_region="VN"`.
+- `LanguageAlpha2` takes `vi` but refuses `vi-VN`.

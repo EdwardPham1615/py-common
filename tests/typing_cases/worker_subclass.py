@@ -1,7 +1,7 @@
 """What a service with its own worker settings writes -- type-checked, never run.
 
 ``tests/test_worker_typing.py`` hands this file to ``mypy --strict`` and expects
-nothing back. It is the shape thousand-lives has: a ``worker`` group whose class
+nothing back. It is the shape a real service has: a ``worker`` group whose class
 extends ``WorkerSettings`` (a different default timezone), a ``WorkerRuntime`` subclass
 that redeclares ``settings`` as the service's own class, and a ``Worker`` built from it.
 Before ``WorkerHost`` was read-only each of those three lines needed an ignore comment.

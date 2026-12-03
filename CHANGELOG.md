@@ -8,6 +8,12 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Money in `py_common.utils`, with no new dependency: `to_minor_units` (`19.99` USD →
+  `1999`, never rounded), `from_minor_units` (the reverse), `CURRENCY_DECIMALS` (decimals
+  per ISO 4217 currency) and `CurrencyCode` (for pydantic models).
+
 ## [0.4.2] - 2026-12-02
 
 ### Added
@@ -235,7 +241,7 @@ versioning follows [Semantic Versioning](https://semver.org/).
   (`b55aff8`) raised thirteen floors together with the lock, so v0.3.0 promised
   `redis>=8.1.0` and `fastapi>=0.141.1` with no feature behind either. The one that
   bit: `redis>=8.1.0` cannot sit beside Celery's `kombu` (measured by the first
-  consumer, thousand-lives).
+  consumer).
 
   | Package | v0.3.0 | now | why not lower |
   |---|---|---|---|
