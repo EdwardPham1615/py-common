@@ -8,6 +8,17 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Money in `py_common.utils`, with no new dependency: `ISO_4217_MINOR_UNITS` (List One,
+  the 165 codes that have a minor unit), `minor_unit(code)`, `to_decimal_string(amount,
+  code)` (`1999, "USD"` → `"19.99"`), `to_minor_units(value, code)` (`"19.99"` → `1999`,
+  exact: more decimals than the currency has raise instead of rounding, a `float` is
+  refused), `CurrencyCode` for pydantic models, and `UnsupportedCurrencyError`. The
+  decimals follow ISO 4217, not CLDR, which differs for 15 codes (IDR, COP, HUF, IQD, ...).
+  The utils README also says how to validate phone numbers, countries and languages with
+  `pydantic-extra-types`, which py-common does not wrap.
+
 ## [0.4.2] - 2026-12-02
 
 ### Added
