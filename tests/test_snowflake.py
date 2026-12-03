@@ -55,8 +55,8 @@ def test_the_bit_layout_is_pinned() -> None:
 
 
 def test_the_default_epoch_continues_an_existing_id_space() -> None:
-    """2026-01-01T00:00:00Z: the epoch thousand-lives issued its ids from, which is
-    why moving here does not change anything it has already stored."""
+    """2026-01-01T00:00:00Z: the epoch the first consumer issued its ids from,
+    so moving here does not change anything it has already stored."""
     assert DEFAULT_EPOCH_MS == 1_767_225_600_000
 
 

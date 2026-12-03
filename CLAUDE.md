@@ -18,10 +18,9 @@ no domain logic here.
 **Current state: `v0.4.2` shipped 2026-12-02 (additive: worker `startup_check`,
 JSON-only worker output, `LifespanResource.from_context`, `libpq_dsn`, on top of
 `v0.4.1`, 2026-11-06, and `v0.4.0`, 2026-11-05), and services now consume it.**
-thousand-lives, a real service, pins `v0.4.1` and moves to `v0.4.2` in its own plan; fastapi-sample-project is a
-reference service built on it. That ends the window in which a breaking change
-cost one PR: from here it costs every consumer an upgrade, so each one needs a
-migration note and a reason that survives being read by the person it breaks.
+That ends the window in which a breaking change cost one PR: from here it costs
+every consumer an upgrade, so each one needs a migration note and a reason that
+survives being read by the person it breaks.
 `0.2.0` spent the free budget on three breaks (the package rename,
 `create_auth_deps` → `Auth`, and the Python floor) and `0.3.0` on two (the
 `sqlalchemy` ceiling and `log.logger`). `0.4.0` took one deliberate break — a
@@ -163,7 +162,7 @@ because it runs under `--extra all`.
 | `cache` | Redis client factory, `Cache`/`@cached` (stampede-protected), distributed lock (auto-extend), fixed/sliding-window rate limiters |
 | `runtime` | FastAPI app shell, lifespan composer, gRPC server + client channel pool (request-id interceptors), uvicorn runner |
 | `persistence` | Engine/sessionmaker, structured query logging, `Base` + naming convention, thin Alembic helpers, `Repository`/`UnitOfWork` |
-| `utils` | `retry_async` (tenacity), `new_nanoid`/`new_uuid7`/snowflake ids, `Clock`/`FixedClock`, `AsyncCircuitBreaker` |
+| `utils` | `retry_async` (tenacity), `new_nanoid`/`new_uuid7`/snowflake ids, `Clock`/`FixedClock`, `AsyncCircuitBreaker`, money in minor units |
 | `worker` | Celery app wired to settings, logging and tracing; `async def` tasks on one event loop per process; dead letters; schedule locks |
 | `testing` | `FakeUnitOfWork`, `InMemoryRepository`, JWT test-token factory, `assert_routes_protected` — the doubles and assertions this library ships for *consumers* to test against |
 | `lifecycle` (top-level module) | Process-wide draining flag (`begin_draining`/`is_draining`/`reset_draining`), shared by the HTTP and gRPC layers so both stop accepting traffic together. The only thing `py_common/__init__.py` re-exports besides `__version__`. |
