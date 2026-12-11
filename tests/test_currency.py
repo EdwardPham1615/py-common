@@ -7,7 +7,13 @@ from decimal import Decimal
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from py_common.utils import Currency, from_minor_units, to_minor_units
+from py_common.utils import (
+    Currency,
+    from_minor_units,
+    minor_units_to_string,
+    string_to_minor_units,
+    to_minor_units,
+)
 
 # (amount, currency, the same amount in minor units)
 EXAMPLES = [
@@ -29,6 +35,25 @@ def test_to_minor_units(amount: str, currency: Currency, minor: int) -> None:
 @pytest.mark.parametrize(("amount", "currency", "minor"), EXAMPLES)
 def test_from_minor_units(amount: str, currency: Currency, minor: int) -> None:
     assert str(from_minor_units(minor, currency)) == amount
+
+
+@pytest.mark.parametrize(("amount", "currency", "minor"), EXAMPLES)
+def test_strings_convert_both_ways(amount: str, currency: Currency, minor: int) -> None:
+    assert string_to_minor_units(amount, currency) == minor
+    assert minor_units_to_string(minor, currency) == amount
+
+
+@pytest.mark.parametrize("text", ["19", "19.0", "19.000", " 19.00 "])
+def test_a_string_may_write_the_same_amount_in_other_ways(text: str) -> None:
+    assert string_to_minor_units(text, Currency.USD) == 1900
+
+
+@pytest.mark.parametrize(
+    "text", ["", "abc", "1,000.00", "1_000", "1e5", "NaN", "$5", "1.", ".5", "١٢"]
+)
+def test_a_string_that_is_not_an_amount_is_refused(text: str) -> None:
+    with pytest.raises(ValueError, match="not an amount"):
+        string_to_minor_units(text, Currency.USD)
 
 
 @pytest.mark.parametrize("currency", Currency)

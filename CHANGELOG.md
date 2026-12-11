@@ -12,7 +12,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 - Money in `py_common.utils`, with no new dependency: `Currency` (an enum of the ISO 4217
   codes, each with its `decimals`), `to_minor_units` (`19.99` USD → `1999`, never rounded)
-  and `from_minor_units` (the reverse).
+  and `from_minor_units` (the reverse), and the same two for strings:
+  `string_to_minor_units` and `minor_units_to_string`.
 
 ## [0.4.2] - 2026-12-02
 
