@@ -14,6 +14,9 @@ versioning follows [Semantic Versioning](https://semver.org/).
   codes, each with its `decimals`), `decimal_to_minor_units` (`19.99` USD → `1999`,
   never rounded) and `minor_units_to_decimal` (the reverse), and the same two for
   strings: `string_to_minor_units` and `minor_units_to_string`.
+- `Country` (ISO 3166-1), `Language` (ISO 639-1) and `Locale` enums in `py_common.utils`.
+- `py_common.utils.phone`, behind a new `phone` extra: `normalize_phone` (any spelling →
+  `+84912345678`), `split_phone`, `country_dial_code`, and `PhoneNumber` for pydantic models.
 
 ## [0.4.2] - 2026-12-02
 

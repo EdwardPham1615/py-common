@@ -72,12 +72,69 @@ Currency.VND.decimals  # 0
 - **`Currency` is every currency, not the ones you accept.** For those, use
   `Literal[Currency.VND, Currency.USD]` as the field's type.
 
-## Phone numbers, countries, languages
+## Countries, languages, locales
 
-Use [`pydantic-extra-types`](https://github.com/pydantic/pydantic-extra-types) in the
-service; py-common does not wrap it. Three surprises, measured with 2.11.1:
+```python
+from py_common.utils import Country, Language, Locale
 
-- The bare `PhoneNumber` type serialises as `tel:+84-912-345-678`. For `+84912345678`, use
-  `PhoneNumberValidator(number_format="E164")`.
-- A national number (`0912345678`) is refused unless you set `default_region="VN"`.
-- `LanguageAlpha2` takes `vi` but refuses `vi-VN`.
+Country("vn")  # Country.VN (ISO 3166-1, 249 countries)
+Language("vi")  # Language.VI (ISO 639-1, 183 languages)
+
+Locale.VI_VN == "vi-VN"  # True
+Locale.VI_VN.language  # Language.VI
+Locale.VI_VN.country  # Country.VN
+Locale.from_language(Language.VI)  # Locale.VI_VN
+```
+
+All three work as pydantic fields and FastAPI parameters. To read the locale a client asks
+for, where an unknown one is a 422:
+
+```python
+from typing import Annotated
+
+from fastapi import FastAPI, Header
+
+from py_common.utils import Locale
+
+app = FastAPI()
+
+
+@app.get("/")
+def home(x_locale: Annotated[Locale, Header()] = Locale.EN_US) -> str:
+    return x_locale.language
+```
+
+`Locale` has nine common locales. Add the one you need; keep a language's default first.
+
+## Phone numbers
+
+Needs the `phone` extra (`phonenumbers`, about 23 MB installed), so import it from its own
+module. Store numbers in the E.164 form, `+84912345678`:
+
+```python
+from pydantic import BaseModel
+
+from py_common.utils import Country
+from py_common.utils.phone import (
+    PhoneNumber,
+    country_dial_code,
+    normalize_phone,
+    split_phone,
+)
+
+
+class SignUp(BaseModel):
+    phone: PhoneNumber  # "+84 912 345 678" -> "+84912345678"; must start with "+"
+
+
+normalize_phone("+84 912 345 678")  # "+84912345678"
+normalize_phone("0912345678", Country.VN)  # "+84912345678"
+split_phone("+84912345678")  # ("+84", "912345678")
+country_dial_code(Country.VN)  # "+84"
+```
+
+- If a form sends the dial code and the number apart, join them:
+  `normalize_phone("+84" + "0912345678")`. The leading 0 is dropped.
+- A number that cannot exist raises `ValueError`. One that could exist may still belong to
+  nobody; only a one-time code proves that.
+- Countries that share a dial code share it here too: the Bahamas and the US are both `+1`.

@@ -48,6 +48,7 @@ Core always installs: `pydantic`, `pydantic-settings`, `structlog`, `ecs-logging
 | `persistence` | SQLAlchemy asyncio |
 | `migrations` | Alembic (thin helpers; versions stay in the service) |
 | `cache` | redis (client factory, distributed lock, rate limiting) |
+| `phone` | phonenumbers (`py_common.utils.phone`) |
 | `profiling` | fastapi_profiler / pyinstrument (opt-in request profiler) |
 | `worker` | Celery + kombu (≥ 5.7.0) + the `cache` and `telemetry` extras: app factory, async tasks, dead letters, schedule locks |
 | `all` | Everything above |
@@ -73,7 +74,7 @@ and the failure modes its design avoids.
 | [`cache`](src/py_common/cache/README.md) | Redis factory, value cache (`Cache` / `@cached`, stampede-protected), distributed lock (auto-extend), fixed- and sliding-window rate limiters |
 | [`runtime`](src/py_common/runtime/README.md) | FastAPI shell, lifespan composer, gRPC server + client channel pool (request-id interceptors), uvicorn runner |
 | [`persistence`](src/py_common/persistence/README.md) | Engine/sessionmaker, structured query logging, `Base` + naming convention, Alembic helpers, `Repository` / `UnitOfWork` |
-| [`utils`](src/py_common/utils/README.md) | `retry_async` (tenacity), `new_nanoid` / `new_uuid7` / snowflake ids, `Clock` / `FixedClock`, `AsyncCircuitBreaker`, money (`Currency`, `decimal_to_minor_units`, `minor_units_to_decimal`) |
+| [`utils`](src/py_common/utils/README.md) | `retry_async` (tenacity), `new_nanoid` / `new_uuid7` / snowflake ids, `Clock` / `FixedClock`, `AsyncCircuitBreaker`, money (`Currency`, `decimal_to_minor_units`, `minor_units_to_decimal`), `Country` / `Language` / `Locale`, phone numbers |
 | [`worker`](src/py_common/worker/README.md) | Celery app wired to settings, logging and tracing; `async def` tasks on one event loop per process; dead letters; schedule locks |
 | [`testing`](src/py_common/testing/README.md) | `FakeUnitOfWork`, `InMemoryRepository`, JWT test-token factory, `assert_routes_protected` |
 
