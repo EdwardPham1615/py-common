@@ -11,7 +11,7 @@ Part of [py-common](../../../README.md).
 | Raised | Status | Result |
 |--------|--------|--------|
 | `AppError.*` | per `ErrorCode` | `application/problem+json` |
-| `RequestValidationError` (FastAPI) | 422 | problem+json; field errors in the `errors` member |
+| `RequestValidationError` (FastAPI) | 422 | problem+json; field errors in the `errors` member, without the value the client sent |
 | `HTTPException` | as raised | problem+json; `exc.headers` preserved (`WWW-Authenticate`, `Retry-After`) |
 | anything else | 500 | problem+json; exception details never leak to the client |
 
