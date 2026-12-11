@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from py_common.utils.country import Country
 
 
 class Language(StrEnum):
@@ -196,3 +200,10 @@ class Language(StrEnum):
     ZA = "za"  # Zhuang
     ZH = "zh"  # Chinese
     ZU = "zu"  # Zulu
+
+    @property
+    def countries(self) -> list[Country]:
+        """Countries where this is an official language: Language.VI -> [Country.VN]."""
+        from py_common.utils.country import Country  # country.py imports this module
+
+        return [country for country in Country if self in country.languages]

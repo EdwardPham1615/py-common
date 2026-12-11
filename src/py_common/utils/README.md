@@ -80,11 +80,18 @@ from py_common.utils import Country, Language, Locale
 Country("vn")  # Country.VN (ISO 3166-1, 249 countries)
 Language("vi")  # Language.VI (ISO 639-1, 183 languages)
 
+Country.VN.languages  # (Language.VI,)
+Country.CH.languages  # (Language.DE, Language.FR, Language.IT), main one first
+Language.VI.countries  # [Country.VN]
+
 Locale.VI_VN == "vi-VN"  # True
 Locale.VI_VN.language  # Language.VI
 Locale.VI_VN.country  # Country.VN
 Locale.from_language(Language.VI)  # Locale.VI_VN
 ```
+
+Use `Country.languages` only to guess a new user's language, and let them change it: many
+countries speak more than one. Antarctica has none.
 
 All three work as pydantic fields and FastAPI parameters. To read the locale a client asks
 for, where an unknown one is a 422:

@@ -15,6 +15,7 @@ versioning follows [Semantic Versioning](https://semver.org/).
   never rounded) and `minor_units_to_decimal` (the reverse), and the same two for
   strings: `string_to_minor_units` and `minor_units_to_string`.
 - `Country` (ISO 3166-1), `Language` (ISO 639-1) and `Locale` enums in `py_common.utils`.
+  `Country.VN.languages` and `Language.VI.countries` go from one to the other.
 - `py_common.utils.phone.split_phone` (`+84912345678` → `+84` and `912345678`), behind a
   new `phone` extra. The extra also installs `pydantic-extra-types`, which validates phone
   numbers in models; the utils README shows how.
