@@ -8,6 +8,8 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Changed
 
 - **BREAKING:** request bodies over 1 MiB are now rejected with a 413
@@ -26,18 +28,6 @@ versioning follows [Semantic Versioning](https://semver.org/).
   `OTEL__FASTAPI_NATIVE=false`. Only a service that passes `settings.otel.fastapi_native`
   is affected; pass it to both `create_base_app` and `setup_telemetry`.
 
-### Fixed
-
-- Spans and metrics of the last seconds were lost on every deploy. `build_lifespan` now
-  sends them before the process stops, and waits at most 5 seconds when the collector is
-  down. `flush_telemetry()` does the same for a process with no lifespan.
-- Only the first SQLAlchemy engine in a process had its queries traced.
-- A streamed body over the limit is a 413 behind a FastAPI body parameter too, not a 400.
-- A 422 no longer repeats what the client sent: `errors[].input` is gone from the
-  response. It could hold a password or an ID number, and end up in proxy logs or
-  browser error trackers. `type`, `loc` and `msg` are unchanged. If a client reads
-  `errors[].input`, take the value from the request it sent instead.
-
 ### Added
 
 - Money in `py_common.utils`, with no new dependency: `Currency` (an enum of the ISO 4217
@@ -51,6 +41,18 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - `py_common.utils.phone.split_phone` (`+84912345678` → `+84` and `912345678`), behind a
   new `phone` extra. The extra also installs `pydantic-extra-types`, which validates phone
   numbers in models; the utils README shows how.
+
+### Fixed
+
+- Spans and metrics of the last seconds were lost on every deploy. `build_lifespan` now
+  sends them before the process stops, and waits at most 5 seconds when the collector is
+  down. `flush_telemetry()` does the same for a process with no lifespan.
+- Only the first SQLAlchemy engine in a process had its queries traced.
+- A streamed body over the limit is a 413 behind a FastAPI body parameter too, not a 400.
+- A 422 no longer repeats what the client sent: `errors[].input` is gone from the
+  response. It could hold a password or an ID number, and end up in proxy logs or
+  browser error trackers. `type`, `loc` and `msg` are unchanged. If a client reads
+  `errors[].input`, take the value from the request it sent instead.
 
 ## [0.4.2] - 2026-12-02
 

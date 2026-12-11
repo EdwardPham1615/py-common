@@ -15,9 +15,9 @@ storage, HTTP helpers, runtime, persistence, cache, utils) for internal FastAPI
 services, installed by pinning a git tag. It is *not* an application — there is
 no domain logic here.
 
-**Current state: `v0.4.2` shipped 2026-12-02 (additive: worker `startup_check`,
-JSON-only worker output, `LifespanResource.from_context`, `libpq_dsn`, on top of
-`v0.4.1`, 2026-11-06, and `v0.4.0`, 2026-11-05), and services now consume it.**
+**Current state: `v0.5.0` shipped 2026-12-11 (money, country, language, locale, phone
+and identity document helpers in `utils`, and two breaking defaults), on top of
+`v0.4.2`, 2026-12-02, and services now consume it.**
 That ends the window in which a breaking change cost one PR: from here it costs
 every consumer an upgrade, so each one needs a migration note and a reason that
 survives being read by the person it breaks.
@@ -25,7 +25,9 @@ survives being read by the person it breaks.
 `create_auth_deps` → `Auth`, and the Python floor) and `0.3.0` on two (the
 `sqlalchemy` ceiling and `log.logger`). `0.4.0` took one deliberate break — a
 missing `ENVIRONMENT` is now an error, not `dev` — agreed with the consumers'
-owner before it was made, and every consumer must set it before taking the tag. Keep correcting this paragraph the moment it stops being
+owner before it was made, and every consumer must set it before taking the tag.
+`0.5.0` took two, agreed the same way: request bodies are capped at 1 MiB, and
+`OTEL__FASTAPI_NATIVE` is on by default. Keep correcting this paragraph the moment it stops being
 true. Prefer additive changes (new optional parameters, new modules) over breaking
 ones, and see "Governance" in README.md before changing any public signature.
 
