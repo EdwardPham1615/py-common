@@ -102,6 +102,8 @@ cache = [
 ]
 phone = [
     "phonenumbers>=9.0.0",
+    # Not imported here: it validates the phone fields of the service's own models.
+    "pydantic-extra-types>=2.10.0",
 ]
 profiling = [
     "fastapi_profiler>=1.5.0",

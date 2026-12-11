@@ -1,62 +1,41 @@
-"""Phone numbers."""
+"""Splitting phone numbers."""
 
 from __future__ import annotations
 
+from typing import Annotated
+
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
+from pydantic_extra_types.phone_numbers import PhoneNumberValidator
 
-from py_common.utils import Country
-from py_common.utils.phone import (
-    PhoneNumber,
-    country_dial_code,
-    normalize_phone,
-    split_phone,
-)
-
-
-@pytest.mark.parametrize("phone", ["+84912345678", "+84 912-345-678", "+84" + "0912345678"])
-def test_one_number_has_one_form(phone: str) -> None:
-    assert normalize_phone(phone) == "+84912345678"
-
-
-def test_a_local_number_needs_its_country() -> None:
-    assert normalize_phone("0912345678", Country.VN) == "+84912345678"
-    with pytest.raises(ValueError, match="not a phone number"):
-        normalize_phone("0912345678")
-
-
-def test_the_country_does_not_override_a_dial_code() -> None:
-    assert normalize_phone("+84912345678", Country.US) == "+84912345678"
-
-
-@pytest.mark.parametrize("phone", ["", "abc", "+8412345", "+84 91@5678", "+84" + "84912345678"])
-def test_a_number_that_cannot_exist_is_refused(phone: str) -> None:
-    with pytest.raises(ValueError, match="not a phone number"):
-        normalize_phone(phone)
+from py_common.utils.phone import split_phone
 
 
 @pytest.mark.parametrize(
     ("phone", "parts"),
     [
-        ("+84 912 345 678", ("+84", "912345678")),
+        ("+84912345678", ("+84", "912345678")),
+        ("+84 912-345-678", ("+84", "912345678")),
+        ("+84" + "0912345678", ("+84", "912345678")),
         ("+12015550123", ("+1", "2015550123")),
+        ("+390612345678", ("+39", "0612345678")),  # Italy keeps the leading 0
     ],
 )
 def test_split_phone(phone: str, parts: tuple[str, str]) -> None:
     assert split_phone(phone) == parts
 
 
-def test_country_dial_code() -> None:
-    assert country_dial_code(Country.VN) == "+84"
-    with pytest.raises(ValueError, match="no dial code for country AQ"):
-        country_dial_code(Country.AQ)
+@pytest.mark.parametrize("phone", ["", "abc", "0912345678", "+8412345", "+84" + "84912345678"])
+def test_a_number_that_cannot_exist_is_refused(phone: str) -> None:
+    with pytest.raises(ValueError, match="not a phone number"):
+        split_phone(phone)
 
 
 class _SignUp(BaseModel):
-    phone: PhoneNumber
+    phone: Annotated[str, PhoneNumberValidator(number_format="E164", default_region="VN")]
 
 
-def test_phone_number_in_a_model() -> None:
-    assert _SignUp(phone="+84 912 345 678").phone == "+84912345678"
-    with pytest.raises(ValidationError):
-        _SignUp(phone="0912345678")
+def test_a_number_validated_by_pydantic_can_be_split() -> None:
+    sign_up = _SignUp(phone="0912 345 678")
+    assert sign_up.phone == "+84912345678"
+    assert split_phone(sign_up.phone) == ("+84", "912345678")
