@@ -138,10 +138,10 @@ async def validation_exception_handler(
 
 
 def _validation_errors(exc: RequestValidationError) -> list[dict[str, Any]]:
-    """Normalize pydantic errors, dropping the unserializable ``ctx`` payload."""
+    """Drop ``ctx`` (not serializable) and ``input`` (may be a password) from each error."""
     errors: list[dict[str, Any]] = []
     for error in exc.errors():
-        entry = {k: v for k, v in error.items() if k != "ctx"}
+        entry = {k: v for k, v in error.items() if k not in ("ctx", "input")}
         loc = entry.get("loc")
         if isinstance(loc, (list, tuple)):
             entry["loc"] = [str(part) for part in loc]

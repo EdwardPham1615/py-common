@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from py_common.config import BaseAppSettings, HttpSettings
 from py_common.errors import AppError, ErrorCode
@@ -187,6 +187,32 @@ def test_validation_error_maps_to_problem_detail(client: TestClient) -> None:
     # Field-level detail survives, inside the shared envelope.
     assert body["errors"][0]["loc"] == ["body", "n"]
     assert body["errors"][0]["type"] == "int_parsing"
+
+
+class _SignUp(BaseModel):
+    name: str
+    password: str = Field(min_length=12)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": "a", "password": "hunter2"},  # wrong field: pydantic's input is the field
+        {"password": "hunter2-hunter2"},  # missing field: pydantic's input is the whole body
+    ],
+)
+def test_a_validation_error_does_not_repeat_what_the_client_sent(body: dict[str, str]) -> None:
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.post("/")
+    def sign_up(body: _SignUp) -> None: ...
+
+    response = TestClient(app).post("/", json=body)
+
+    assert response.status_code == 422
+    assert "hunter2" not in response.text
+    assert set(response.json()["errors"][0]) == {"type", "loc", "msg"}
 
 
 def test_http_exception_maps_to_problem_detail_and_keeps_headers(client: TestClient) -> None:

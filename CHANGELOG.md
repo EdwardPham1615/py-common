@@ -8,6 +8,13 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A 422 no longer repeats what the client sent: `errors[].input` is gone from the
+  response. It could hold a password or an ID number, and end up in proxy logs or
+  browser error trackers. `type`, `loc` and `msg` are unchanged. If a client reads
+  `errors[].input`, take the value from the request it sent instead.
+
 ### Added
 
 - Money in `py_common.utils`, with no new dependency: `Currency` (an enum of the ISO 4217
