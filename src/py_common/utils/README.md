@@ -30,7 +30,7 @@ repeats an id.
 ## Money
 
 Store an amount as a whole number of the currency's smallest unit (its **minor unit**),
-in a `BIGINT` column, next to the currency code. Never a float. Convert only where a
+in a `BIGINT` column, next to its `Currency`. Never a float. Convert only where a
 payment provider sends or wants a decimal:
 
 ```python
@@ -38,23 +38,29 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from py_common.utils import CurrencyCode, from_minor_units, to_minor_units
+from py_common.utils import Currency, from_minor_units, to_minor_units
 
 
 class Callback(BaseModel):
     amount: Decimal  # not float
-    currency: CurrencyCode  # "vnd" -> "VND"; an unknown code fails validation
+    currency: Currency  # "vnd" -> Currency.VND; an unknown code fails validation
 
 
-to_minor_units(Decimal("19.99"), "USD")  # 1999
-from_minor_units(1999, "USD")  # Decimal("19.99")
+to_minor_units(Decimal("19.99"), Currency.USD)  # 1999
+from_minor_units(1999, Currency.USD)  # Decimal("19.99")
+
+Currency.VND == "VND"  # True: a Currency is also its code
+Currency.VND.decimals  # 0
 ```
 
-- **Nothing is rounded.** `19.999` USD or `1.5` VND raises `ValueError`.
-- **`CURRENCY_DECIMALS` follows ISO 4217**, which payment providers use. Babel follows
-  CLDR, which is for display: it says 0 decimals for IDR where ISO says 2, so an amount
-  converted with it is 100 times wrong.
-- **The table is not the list of currencies you accept.** Keep that list in the service.
+- **Nothing is rounded.** `19.999` USD or `1.5` VND raises `ValueError`. Round first, and
+  say how: `amount.quantize(Decimal("0.01"), ROUND_HALF_UP)`. Python's own `round()`
+  turns `0.125` into `0.12`.
+- **`decimals` follows ISO 4217. A payment provider may not.** Some use another number of
+  decimals for IDR, ISK, CLP or UGX, so check the provider's own table before sending it
+  an amount. Do not use Babel's numbers: those are for display.
+- **`Currency` is every currency, not the ones you accept.** For those, use
+  `Literal[Currency.VND, Currency.USD]` as the field's type.
 
 ## Phone numbers, countries, languages
 
