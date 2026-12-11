@@ -14,6 +14,8 @@ from py_common.utils.clock import SYSTEM_CLOCK, Clock, FixedClock, SystemClock
 from py_common.utils.currency import (
     Currency,
     from_minor_units,
+    minor_units_to_string,
+    string_to_minor_units,
     to_minor_units,
 )
 from py_common.utils.ids import (
@@ -54,12 +56,14 @@ __all__ = [
     "SystemClock",
     "configure_snowflake",
     "from_minor_units",
+    "minor_units_to_string",
     "new_nanoid",
     "new_snowflake_id",
     "new_uuid7",
     "retry_async",
     "snowflake_timestamp_ms",
     "standard_retry",
+    "string_to_minor_units",
     "to_minor_units",
     "utcnow",
 ]

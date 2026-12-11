@@ -6,6 +6,7 @@ Store amounts as whole minor units (an int), so no amount is ever rounded.
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from enum import StrEnum
 from typing import Self
@@ -211,3 +212,17 @@ def from_minor_units(amount: int, currency: Currency) -> Decimal:
     """1990 USD cents -> Decimal("19.90")."""
     # Moves the decimal point; dividing would give 19.9.
     return Decimal(amount).scaleb(-currency.decimals)
+
+
+def string_to_minor_units(text: str, currency: Currency) -> int:
+    """The string "19.99" in USD -> 1999."""
+    text = text.strip()
+    # Decimal() alone would also accept "1e5" and "1_000".
+    if not re.fullmatch(r"-?[0-9]+(\.[0-9]+)?", text):
+        raise ValueError(f"not an amount: {text!r}")
+    return to_minor_units(Decimal(text), currency)
+
+
+def minor_units_to_string(amount: int, currency: Currency) -> str:
+    """1990 USD cents -> the string "19.90"."""
+    return str(from_minor_units(amount, currency))
