@@ -169,5 +169,4 @@ class Guest(BaseModel):
   `Intl.DisplayNames`, which takes the same code. The other labels belong in the app.
 - **`normalize_id_number` checks the shape only.** A citizen ID is 12 digits and a passport
   6 to 9 letters or digits; neither says the document is real.
-- **ID numbers are personal data.** Do not log them. The error message leaves the number
-  out, but a 422 response repeats to the caller what they sent.
+- **ID numbers are personal data.** Do not log them. The error message leaves the number out.
