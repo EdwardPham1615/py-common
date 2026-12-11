@@ -142,3 +142,32 @@ split_phone("+84912345678")  # ("+84", "912345678")
 - **`split_phone` is for storing the dial code and the number in two columns.** If a form
   sends them apart, join them first: `split_phone("+84" + "0912345678")` drops the 0.
 - Countries that share a dial code share it here too: the Bahamas and the US are both `+1`.
+
+## Gender and identity documents
+
+```python
+from typing import Self
+
+from pydantic import BaseModel, model_validator
+
+from py_common.utils import Country, Gender, IdDocument, normalize_id_number
+
+
+class Guest(BaseModel):
+    gender: Gender  # male, female, other
+    nationality: Country  # "vn" -> Country.VN
+    id_document: IdDocument  # passport, vietnam_citizen_id
+    id_number: str
+
+    @model_validator(mode="after")
+    def check_id_number(self) -> Self:
+        self.id_number = normalize_id_number(self.id_number, self.id_document)
+        return self
+```
+
+- **Nationality is a `Country`.** For its name in the user's language, a web page has
+  `Intl.DisplayNames`, which takes the same code. The other labels belong in the app.
+- **`normalize_id_number` checks the shape only.** A citizen ID is 12 digits and a passport
+  6 to 9 letters or digits; neither says the document is real.
+- **ID numbers are personal data.** Do not log them. The error message leaves the number
+  out, but a 422 response repeats to the caller what they sent.

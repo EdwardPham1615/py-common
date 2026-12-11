@@ -1,5 +1,6 @@
 """Small shared utilities: retry, IDs (nanoid, UUIDv7, snowflake), clock, circuit breaker,
-money in minor units, country, language and locale codes."""
+money in minor units, country, language and locale codes, gender and
+identity documents."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from py_common.utils.currency import (
     minor_units_to_string,
     string_to_minor_units,
 )
+from py_common.utils.demographic import Gender, IdDocument, normalize_id_number
 from py_common.utils.ids import (
     ALPHABET_ALPHA,
     ALPHABET_ALPHANUMERIC,
@@ -56,6 +58,8 @@ __all__ = [
     "Country",
     "Currency",
     "FixedClock",
+    "Gender",
+    "IdDocument",
     "Language",
     "Locale",
     "SnowflakeGenerator",
@@ -67,6 +71,7 @@ __all__ = [
     "new_nanoid",
     "new_snowflake_id",
     "new_uuid7",
+    "normalize_id_number",
     "retry_async",
     "snowflake_timestamp_ms",
     "standard_retry",
