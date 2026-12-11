@@ -199,7 +199,7 @@ class Currency(StrEnum):
     ZWG = "ZWG", 2
 
 
-def to_minor_units(amount: Decimal, currency: Currency) -> int:
+def decimal_to_minor_units(amount: Decimal, currency: Currency) -> int:
     """19.99 USD -> 1999. Too many decimals (19.999 USD) raises ValueError."""
     if not amount.is_finite() or abs(amount) > MAX_AMOUNT:
         raise ValueError(f"amount out of range: {amount}")
@@ -208,7 +208,7 @@ def to_minor_units(amount: Decimal, currency: Currency) -> int:
     return int(amount * 10**currency.decimals)
 
 
-def from_minor_units(amount: int, currency: Currency) -> Decimal:
+def minor_units_to_decimal(amount: int, currency: Currency) -> Decimal:
     """1990 USD cents -> Decimal("19.90")."""
     # Moves the decimal point; dividing would give 19.9.
     return Decimal(amount).scaleb(-currency.decimals)
@@ -220,9 +220,9 @@ def string_to_minor_units(text: str, currency: Currency) -> int:
     # Decimal() alone would also accept "1e5" and "1_000".
     if not re.fullmatch(r"-?[0-9]+(\.[0-9]+)?", text):
         raise ValueError(f"not an amount: {text!r}")
-    return to_minor_units(Decimal(text), currency)
+    return decimal_to_minor_units(Decimal(text), currency)
 
 
 def minor_units_to_string(amount: int, currency: Currency) -> str:
     """1990 USD cents -> the string "19.90"."""
-    return str(from_minor_units(amount, currency))
+    return str(minor_units_to_decimal(amount, currency))
