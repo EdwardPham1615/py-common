@@ -40,10 +40,10 @@ from pydantic import BaseModel
 
 from py_common.utils import (
     Currency,
-    from_minor_units,
+    decimal_to_minor_units,
+    minor_units_to_decimal,
     minor_units_to_string,
     string_to_minor_units,
-    to_minor_units,
 )
 
 
@@ -52,8 +52,8 @@ class Callback(BaseModel):
     currency: Currency  # "vnd" -> Currency.VND; an unknown code fails validation
 
 
-to_minor_units(Decimal("19.99"), Currency.USD)  # 1999
-from_minor_units(1999, Currency.USD)  # Decimal("19.99")
+decimal_to_minor_units(Decimal("19.99"), Currency.USD)  # 1999
+minor_units_to_decimal(1999, Currency.USD)  # Decimal("19.99")
 
 # For a provider that sends or wants a string:
 string_to_minor_units("19.99", Currency.USD)  # 1999

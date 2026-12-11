@@ -13,10 +13,10 @@ from py_common.utils.circuit_breaker import (
 from py_common.utils.clock import SYSTEM_CLOCK, Clock, FixedClock, SystemClock
 from py_common.utils.currency import (
     Currency,
-    from_minor_units,
+    decimal_to_minor_units,
+    minor_units_to_decimal,
     minor_units_to_string,
     string_to_minor_units,
-    to_minor_units,
 )
 from py_common.utils.ids import (
     ALPHABET_ALPHA,
@@ -55,7 +55,8 @@ __all__ = [
     "SnowflakeGenerator",
     "SystemClock",
     "configure_snowflake",
-    "from_minor_units",
+    "decimal_to_minor_units",
+    "minor_units_to_decimal",
     "minor_units_to_string",
     "new_nanoid",
     "new_snowflake_id",
@@ -64,7 +65,6 @@ __all__ = [
     "snowflake_timestamp_ms",
     "standard_retry",
     "string_to_minor_units",
-    "to_minor_units",
     "utcnow",
 ]
 

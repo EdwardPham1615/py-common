@@ -9,10 +9,10 @@ from pydantic import BaseModel, ValidationError
 
 from py_common.utils import (
     Currency,
-    from_minor_units,
+    decimal_to_minor_units,
+    minor_units_to_decimal,
     minor_units_to_string,
     string_to_minor_units,
-    to_minor_units,
 )
 
 # (amount, currency, the same amount in minor units)
@@ -28,13 +28,13 @@ EXAMPLES = [
 
 
 @pytest.mark.parametrize(("amount", "currency", "minor"), EXAMPLES)
-def test_to_minor_units(amount: str, currency: Currency, minor: int) -> None:
-    assert to_minor_units(Decimal(amount), currency) == minor
+def test_decimal_to_minor_units(amount: str, currency: Currency, minor: int) -> None:
+    assert decimal_to_minor_units(Decimal(amount), currency) == minor
 
 
 @pytest.mark.parametrize(("amount", "currency", "minor"), EXAMPLES)
-def test_from_minor_units(amount: str, currency: Currency, minor: int) -> None:
-    assert str(from_minor_units(minor, currency)) == amount
+def test_minor_units_to_decimal(amount: str, currency: Currency, minor: int) -> None:
+    assert str(minor_units_to_decimal(minor, currency)) == amount
 
 
 @pytest.mark.parametrize(("amount", "currency", "minor"), EXAMPLES)
@@ -58,27 +58,28 @@ def test_a_string_that_is_not_an_amount_is_refused(text: str) -> None:
 
 @pytest.mark.parametrize("currency", Currency)
 def test_every_currency_converts_there_and_back(currency: Currency) -> None:
-    assert to_minor_units(from_minor_units(123456789, currency), currency) == 123456789
+    amount = minor_units_to_decimal(123456789, currency)
+    assert decimal_to_minor_units(amount, currency) == 123456789
 
 
 def test_trailing_zeros_are_not_extra_decimals() -> None:
-    assert to_minor_units(Decimal("10000.00"), Currency.VND) == 10000
+    assert decimal_to_minor_units(Decimal("10000.00"), Currency.VND) == 10000
 
 
 @pytest.mark.parametrize(("amount", "currency"), [("19.999", Currency.USD), ("1.5", Currency.VND)])
 def test_too_many_decimals_are_refused_not_rounded(amount: str, currency: Currency) -> None:
     with pytest.raises(ValueError, match="decimals"):
-        to_minor_units(Decimal(amount), currency)
+        decimal_to_minor_units(Decimal(amount), currency)
 
 
 @pytest.mark.parametrize("amount", ["NaN", "Infinity", "1E+999999", "100000000000001"])
 def test_an_amount_out_of_range_is_refused(amount: str) -> None:
     with pytest.raises(ValueError, match="out of range"):
-        to_minor_units(Decimal(amount), Currency.USD)
+        decimal_to_minor_units(Decimal(amount), Currency.USD)
 
 
 def test_the_largest_amount_fits_a_bigint_column() -> None:
-    assert to_minor_units(Decimal(10**14), Currency.UYW) < 2**63
+    assert decimal_to_minor_units(Decimal(10**14), Currency.UYW) < 2**63
 
 
 def test_every_member_is_named_after_its_code() -> None:
