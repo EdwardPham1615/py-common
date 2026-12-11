@@ -16,7 +16,7 @@ groups are on `BaseAppSettings` itself, since every HTTP service needs them:
 | `HTTP__CONTENT_SECURITY_POLICY` | unset | CSP header; unset emits none |
 | `HTTP__HSTS` | `true` | emit HSTS on HTTPS requests |
 | `HTTP__HSTS_MAX_AGE` | `31536000` | HSTS max-age |
-| `HTTP__MAX_BODY_BYTES` | unset | reject request bodies larger than this |
+| `HTTP__MAX_BODY_BYTES` | `1048576` (1 MiB) | reject request bodies larger than this |
 | `HTTP__GZIP_MIN_SIZE` | unset | gzip responses at least this many bytes; unset installs no compression |
 | `HTTP__IDEMPOTENCY_TTL_SECONDS` | `86400` | how long a replayable response is kept |
 | `HTTP__PROBLEM_TYPE_BASE_URL` | unset | prefix for RFC 9457 `type` URIs; unset emits path-absolute ones |
@@ -191,11 +191,8 @@ gigabyte allocates several more, so **one request from one client** can take the
 process down — no volume required, which is what separates this from rate
 limiting.
 
-```bash
-HTTP__MAX_BODY_BYTES=1048576   # 1 MiB
-```
-
-Oversized requests get Problem Details:
+The limit is 1 MiB unless `HTTP__MAX_BODY_BYTES` says otherwise. Oversized requests
+get Problem Details:
 
 ```json
 {"type": "/problems/payload-too-large", "title": "Content Too Large",
@@ -215,11 +212,10 @@ exempt those paths rather than raising the global limit, which would hand every
 other endpoint the same allowance:
 
 ```python
-app.add_middleware(BodySizeLimitMiddleware, max_bytes=..., exclude_paths=["/upload"])
+apply_standard_middleware(app, settings, body_limit_exclude_paths=["/upload"])
 ```
 
-Off by default: a service already accepting large uploads would start rejecting
-them on upgrade.
+The paths match exactly: `/files/{id}` does not exempt `/files/1`.
 
 ## Request timeouts
 

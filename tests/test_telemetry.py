@@ -8,6 +8,7 @@ every other test in the run.
 from __future__ import annotations
 
 import sys
+import time
 from types import SimpleNamespace
 from typing import Any, ClassVar
 
@@ -452,6 +453,37 @@ def test_instrument_sqlalchemy_survives_a_failure(monkeypatch: pytest.MonkeyPatc
     assert logged == ["otel_instrumentation_failed"]
 
 
+async def test_every_engine_is_traced_and_only_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The instrumentor traces the first engine it is given and ignores the rest."""
+    from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    spans = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(spans))
+    monkeypatch.setattr("opentelemetry.trace._TRACER_PROVIDER", provider)
+    SQLAlchemyInstrumentor().uninstrument()
+    engines = [create_async_engine("sqlite+aiosqlite://") for _ in range(2)]
+
+    try:
+        for engine in [*engines, *engines]:  # each one twice
+            tel.instrument_sqlalchemy(engine)
+        for engine in engines:
+            spans.clear()
+            async with engine.connect() as connection:
+                await connection.execute(text("select 1"))
+            names = [span.name for span in spans.get_finished_spans()]
+            assert names.count("select") == 1
+    finally:
+        SQLAlchemyInstrumentor().uninstrument()
+        for engine in engines:
+            await engine.dispose()
+
+
 # --- FastAPI's built-in OpenTelemetry ------------------------------------------
 
 needs_native = pytest.mark.skipif(
@@ -606,3 +638,45 @@ def test_the_native_path_end_to_end_with_a_real_sdk() -> None:
         else []
     )
     assert names == []
+
+
+# --- flushing ------------------------------------------------------------------
+
+
+def test_flush_sends_spans_and_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
+    flushed: list[str] = []
+    traces = SimpleNamespace(force_flush=lambda: flushed.append("traces"))
+    metrics = SimpleNamespace(force_flush=lambda: flushed.append("metrics"))
+    monkeypatch.setattr(tel, "_provider", traces)
+    monkeypatch.setattr("py_common.telemetry.metrics._provider", metrics)
+
+    tel.flush_telemetry()
+
+    assert flushed == ["traces", "metrics"]
+
+
+def test_flush_gives_up_on_a_dead_collector(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A service that cannot reach the collector must still stop on time."""
+    monkeypatch.setattr(tel, "_provider", SimpleNamespace(force_flush=lambda: time.sleep(2)))
+
+    start = time.monotonic()
+    tel.flush_telemetry(timeout_seconds=0.1)
+
+    assert time.monotonic() - start < 1
+
+
+def test_a_failing_flush_does_not_stop_the_other_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    def explode() -> None:
+        raise RuntimeError("nope")
+
+    flushed: list[str] = []
+    metrics = SimpleNamespace(force_flush=lambda: flushed.append("metrics"))
+    monkeypatch.setattr(tel, "_provider", SimpleNamespace(force_flush=explode))
+    monkeypatch.setattr("py_common.telemetry.metrics._provider", metrics)
+    logged: list[str] = []
+    monkeypatch.setattr(tel.logger, "exception", lambda event, **kw: logged.append(event))
+
+    tel.flush_telemetry()
+
+    assert flushed == ["metrics"]
+    assert logged == ["telemetry_flush_failed"]

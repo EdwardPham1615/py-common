@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import inspect
+import threading
 from collections.abc import MutableMapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from opentelemetry import trace
 
+import py_common.telemetry.metrics as _metrics
 from py_common.logging import get_logger
 from py_common.telemetry.metrics import (
     build_metrics_router,
@@ -29,6 +31,7 @@ __all__ = [
     "enable_profiler",
     "fastapi_native_config",
     "fastapi_native_supported",
+    "flush_telemetry",
     "instrument_sqlalchemy",
     "setup_metrics",
     "setup_telemetry",
@@ -254,6 +257,26 @@ def shutdown_telemetry() -> None:
     shutdown_tracing()
 
 
+def flush_telemetry(timeout_seconds: float = 5.0) -> None:
+    """Send the buffered spans and metrics now, and keep the providers running.
+
+    Gives up after ``timeout_seconds``: with the collector down, the SDK alone would
+    retry for about 14 seconds.
+    """
+    flush = threading.Thread(target=_flush, daemon=True)
+    flush.start()
+    flush.join(timeout_seconds)
+
+
+def _flush() -> None:
+    for provider in (_provider, _metrics._provider):
+        if provider is not None:
+            try:
+                provider.force_flush()
+            except Exception:
+                logger.exception("telemetry_flush_failed")
+
+
 def _check_native_app(app: FastAPI) -> None:
     """Warn when the app was not built for native telemetry; do not change it.
 
@@ -299,11 +322,33 @@ def _instrument_clients(names: Sequence[str]) -> None:
 
 
 def instrument_sqlalchemy(engine: Any) -> None:
+    """Trace the queries of one async engine. Call it once for each engine."""
     try:
         from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
-        SQLAlchemyInstrumentor().instrument(engine=engine.sync_engine)
+        instrumentor = SQLAlchemyInstrumentor()
+        if instrumentor.is_instrumented_by_opentelemetry:
+            _instrument_another_engine(engine.sync_engine)
+        else:
+            instrumentor.instrument(engine=engine.sync_engine)
     except ImportError:
         logger.warning("otel_instrumentor_unavailable", instrumentor="sqlalchemy")
     except Exception:
         logger.exception("otel_instrumentation_failed", instrumentor="sqlalchemy")
+
+
+def _instrument_another_engine(engine: Any) -> None:
+    """Trace an engine after the first: the instrumentor ignores every call but one."""
+    from opentelemetry import metrics
+    from opentelemetry.instrumentation.sqlalchemy.engine import EngineTracer, _after_cur_exec
+    from sqlalchemy import event
+
+    if event.contains(engine, "after_cursor_execute", _after_cur_exec):
+        return  # already traced; a second tracer would record every query twice
+
+    name = "opentelemetry.instrumentation.sqlalchemy"
+    connections = metrics.get_meter(name).create_up_down_counter(
+        "db.client.connections.usage", unit="connections"
+    )
+    tracer: Any = EngineTracer  # untyped
+    tracer(trace.get_tracer(name), engine, connections)

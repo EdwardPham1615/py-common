@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import suppress
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -19,11 +20,10 @@ DEFAULT_MAX_BODY_BYTES = 1024 * 1024  # 1 MiB
 class BodyTooLarge(Exception):
     """Raised out of ``receive`` when the streamed body passes the limit.
 
-    Internal to the middleware: it is raised inside the handler's call to read
-    the body and caught one frame away, in ``__call__``. It exists as a real
-    exception rather than a sentinel message because the handler must *stop*,
-    and returning a short body would instead hand it a truncated payload to
-    parse as if it were complete.
+    It exists as a real exception rather than a sentinel message because the
+    handler must *stop*, and returning a short body would instead hand it a
+    truncated payload to parse as if it were complete. Whatever the app makes of
+    it -- FastAPI answers 400 -- the middleware sends a 413 instead.
     """
 
 
@@ -80,30 +80,31 @@ class BodySizeLimitMiddleware:
             return
 
         received = 0
+        too_large = False
         started = False
 
         async def counting_receive() -> Message:
-            nonlocal received
+            nonlocal received, too_large
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
                 if received > self.max_bytes:
+                    too_large = True
                     raise BodyTooLarge
             return message
 
         async def send_wrapper(message: Message) -> None:
             nonlocal started
+            if too_large and not started:
+                return  # the app's own error response; the 413 below replaces it
             if message["type"] == "http.response.start":
                 started = True
             await send(message)
 
-        try:
+        with suppress(BodyTooLarge):
             await self.app(scope, counting_receive, send_wrapper)
-        except BodyTooLarge:
-            if started:
-                # The handler answered before finishing the body. Nothing left to
-                # replace, and it already said its piece.
-                return
+        # If the handler answered before finishing the body, there is nothing left to replace.
+        if too_large and not started:
             await self._reject(scope, receive, send, size=received, streamed=True)
 
     async def _reject(
