@@ -12,8 +12,7 @@ from py_common.utils.circuit_breaker import (
 )
 from py_common.utils.clock import SYSTEM_CLOCK, Clock, FixedClock, SystemClock
 from py_common.utils.currency import (
-    CURRENCY_DECIMALS,
-    CurrencyCode,
+    Currency,
     from_minor_units,
     to_minor_units,
 )
@@ -44,13 +43,12 @@ __all__ = [
     "ALPHABET_NUMERIC",
     "ALPHABET_UPPER",
     "ALPHABET_UPPER_NUMERIC",
-    "CURRENCY_DECIMALS",
     "SYSTEM_CLOCK",
     "AsyncCircuitBreaker",
     "CircuitOpenError",
     "CircuitState",
     "Clock",
-    "CurrencyCode",
+    "Currency",
     "FixedClock",
     "SnowflakeGenerator",
     "SystemClock",

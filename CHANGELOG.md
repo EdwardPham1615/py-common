@@ -10,9 +10,9 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Money in `py_common.utils`, with no new dependency: `to_minor_units` (`19.99` USD →
-  `1999`, never rounded), `from_minor_units` (the reverse), `CURRENCY_DECIMALS` (decimals
-  per ISO 4217 currency) and `CurrencyCode` (for pydantic models).
+- Money in `py_common.utils`, with no new dependency: `Currency` (an enum of the ISO 4217
+  codes, each with its `decimals`), `to_minor_units` (`19.99` USD → `1999`, never rounded)
+  and `from_minor_units` (the reverse).
 
 ## [0.4.2] - 2026-12-02
 
