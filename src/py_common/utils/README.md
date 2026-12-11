@@ -108,33 +108,30 @@ def home(x_locale: Annotated[Locale, Header()] = Locale.EN_US) -> str:
 
 ## Phone numbers
 
-Needs the `phone` extra (`phonenumbers`, about 23 MB installed), so import it from its own
-module. Store numbers in the E.164 form, `+84912345678`:
+Install the `phone` extra (about 23 MB). `pydantic-extra-types`, which it includes, checks
+a number and writes it in one form:
 
 ```python
-from pydantic import BaseModel
+from typing import Annotated
 
-from py_common.utils import Country
-from py_common.utils.phone import (
-    PhoneNumber,
-    country_dial_code,
-    normalize_phone,
-    split_phone,
-)
+from pydantic import BaseModel
+from pydantic_extra_types.phone_numbers import PhoneNumberValidator
+
+from py_common.utils.phone import split_phone
+
+Phone = Annotated[str, PhoneNumberValidator(number_format="E164", default_region="VN")]
 
 
 class SignUp(BaseModel):
-    phone: PhoneNumber  # "+84 912 345 678" -> "+84912345678"; must start with "+"
+    phone: Phone  # "0912 345 678" -> "+84912345678"
 
 
-normalize_phone("+84 912 345 678")  # "+84912345678"
-normalize_phone("0912345678", Country.VN)  # "+84912345678"
 split_phone("+84912345678")  # ("+84", "912345678")
-country_dial_code(Country.VN)  # "+84"
 ```
 
-- If a form sends the dial code and the number apart, join them:
-  `normalize_phone("+84" + "0912345678")`. The leading 0 is dropped.
-- A number that cannot exist raises `ValueError`. One that could exist may still belong to
-  nobody; only a one-time code proves that.
+- **Always pass `number_format="E164"`.** The default writes `tel:+84-912-345-678`.
+- **`default_region` is for numbers without a dial code.** Leave it out to refuse those.
+  `supported_regions=["VN"]` refuses the numbers of every other country.
+- **`split_phone` is for storing the dial code and the number in two columns.** If a form
+  sends them apart, join them first: `split_phone("+84" + "0912345678")` drops the 0.
 - Countries that share a dial code share it here too: the Bahamas and the US are both `+1`.
