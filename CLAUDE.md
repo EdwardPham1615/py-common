@@ -15,9 +15,9 @@ storage, HTTP helpers, runtime, persistence, cache, utils) for internal FastAPI
 services, installed by pinning a git tag. It is *not* an application — there is
 no domain logic here.
 
-**Current state: `v0.4.2` shipped 2026-12-02 (additive: worker `startup_check`,
-JSON-only worker output, `LifespanResource.from_context`, `libpq_dsn`, on top of
-`v0.4.1`, 2026-11-06, and `v0.4.0`, 2026-11-05), and services now consume it.**
+**Current state: `v0.4.3` shipped 2026-12-11 (additive: money, country, language,
+locale, phone and identity document helpers in `utils`; a 422 no longer repeats
+`input`), on top of `v0.4.2`, 2026-12-02, and services now consume it.**
 That ends the window in which a breaking change cost one PR: from here it costs
 every consumer an upgrade, so each one needs a migration note and a reason that
 survives being read by the person it breaks.

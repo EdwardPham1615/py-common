@@ -8,12 +8,7 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-
-- A 422 no longer repeats what the client sent: `errors[].input` is gone from the
-  response. It could hold a password or an ID number, and end up in proxy logs or
-  browser error trackers. `type`, `loc` and `msg` are unchanged. If a client reads
-  `errors[].input`, take the value from the request it sent instead.
+## [0.4.3] - 2026-12-11
 
 ### Added
 
@@ -28,6 +23,13 @@ versioning follows [Semantic Versioning](https://semver.org/).
 - `py_common.utils.phone.split_phone` (`+84912345678` → `+84` and `912345678`), behind a
   new `phone` extra. The extra also installs `pydantic-extra-types`, which validates phone
   numbers in models; the utils README shows how.
+
+### Fixed
+
+- A 422 no longer repeats what the client sent: `errors[].input` is gone from the
+  response. It could hold a password or an ID number, and end up in proxy logs or
+  browser error trackers. `type`, `loc` and `msg` are unchanged. If a client reads
+  `errors[].input`, take the value from the request it sent instead.
 
 ## [0.4.2] - 2026-12-02
 
