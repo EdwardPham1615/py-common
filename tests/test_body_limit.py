@@ -8,6 +8,7 @@ import httpx
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+from pydantic import BaseModel
 
 from py_common.config import BaseAppSettings, HttpSettings
 from py_common.errors import ErrorCode
@@ -154,3 +155,48 @@ def test_413_is_not_reported_as_a_server_error(capsys: pytest.CaptureFixture[str
     assert resp.json()["error_code"] == int(ErrorCode.PAYLOAD_TOO_LARGE)
     assert resp.headers["X-Request-ID"]
     assert resp.json()["request_id"] == resp.headers["X-Request-ID"]
+
+
+class _Item(BaseModel):
+    name: str
+
+
+async def test_a_streamed_body_is_a_413_behind_a_fastapi_body_param() -> None:
+    """FastAPI reads the body itself and turns any error while doing so into a 400."""
+    app = FastAPI()
+
+    @app.post("/items")
+    async def create(item: _Item) -> _Item:
+        return item
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield b'{"name": "' + b"x" * 500 + b'"}'
+
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=100)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+        resp = await client.post("/items", content=chunks())
+
+    assert resp.status_code == 413
+    assert resp.json()["error_code"] == int(ErrorCode.PAYLOAD_TOO_LARGE)
+
+
+def test_the_standard_stack_limits_bodies_to_1_mib_by_default() -> None:
+    app = FastAPI()
+
+    @app.post("/echo")
+    @app.post("/upload")
+    async def echo(request: Request) -> dict[str, int]:
+        return {"size": len(await request.body())}
+
+    apply_standard_middleware(
+        app,
+        BaseAppSettings(_env_file=None),
+        body_limit_exclude_paths=["/upload"],
+    )
+    client = TestClient(app)
+    one_mib = 1024 * 1024
+
+    assert client.post("/echo", content=b"x" * one_mib).status_code == 200
+    assert client.post("/echo", content=b"x" * (one_mib + 1)).status_code == 413
+    assert client.post("/upload", content=b"x" * (one_mib + 1)).status_code == 200

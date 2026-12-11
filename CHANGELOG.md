@@ -8,8 +8,31 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING:** request bodies over 1 MiB are now rejected with a 413
+  (`HTTP__MAX_BODY_BYTES` had no default). Before upgrading, find the routes that take
+  more, and exempt them by their exact path:
+
+  ```python
+  apply_standard_middleware(app, settings)  # before
+  apply_standard_middleware(app, settings, body_limit_exclude_paths=["/upload"])  # after
+  ```
+
+  Or raise the limit for every route with `HTTP__MAX_BODY_BYTES`.
+- **BREAKING:** `OTEL__FASTAPI_NATIVE` is now `true` by default, so FastAPI traces itself
+  and span attributes change (`http.url` becomes `url.query`, for example). Update the
+  dashboards and alerts that read them, or keep the old spans with
+  `OTEL__FASTAPI_NATIVE=false`. Only a service that passes `settings.otel.fastapi_native`
+  is affected; pass it to both `create_base_app` and `setup_telemetry`.
+
 ### Fixed
 
+- Spans and metrics of the last seconds were lost on every deploy. `build_lifespan` now
+  sends them before the process stops, and waits at most 5 seconds when the collector is
+  down. `flush_telemetry()` does the same for a process with no lifespan.
+- Only the first SQLAlchemy engine in a process had its queries traced.
+- A streamed body over the limit is a 413 behind a FastAPI body parameter too, not a 400.
 - A 422 no longer repeats what the client sent: `errors[].input` is gone from the
   response. It could hold a password or an ID number, and end up in proxy logs or
   browser error trackers. `type`, `loc` and `msg` are unchanged. If a client reads

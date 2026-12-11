@@ -240,3 +240,17 @@ async def test_the_lifespan_can_run_twice_with_a_fresh_context() -> None:
             pass
 
     assert events == ["enter", "exit", "enter", "exit"]
+
+
+async def test_telemetry_is_flushed_after_every_resource_has_stopped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Last, or the spans of the shutdown itself are lost."""
+    events: list[str] = []
+    monkeypatch.setattr("py_common.telemetry.flush_telemetry", lambda: events.append("flush"))
+    lifespan = build_lifespan([_resource("db", events)])
+
+    async with lifespan(FastAPI()):
+        pass
+
+    assert events == ["start:db", "stop:db", "flush"]

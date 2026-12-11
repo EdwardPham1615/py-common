@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -293,6 +294,57 @@ def test_fastapi_native_telemetry_reaches_the_collector_redacted_and_without_pro
     assert not any("health" in op for op in operations), operations  # probes excluded
     assert _tag_values(traces, "url.query") == ["code=REDACTED&page=2"]
     assert SECRET not in json.dumps(traces)
+
+
+SIGTERM_SCRIPT = """
+import os, signal, socket, sys, threading, time, urllib.request
+
+import uvicorn
+
+from py_common.runtime import build_lifespan, create_base_app
+from py_common.telemetry import setup_telemetry
+
+service_name, endpoint = sys.argv[1:3]
+app = create_base_app(title="t", version="1", lifespan=build_lifespan([]))
+
+
+@app.get("/last")
+async def last() -> dict:
+    return {"ok": True}
+
+
+setup_telemetry(app, service_name=service_name, otlp_endpoint=endpoint)
+listener = socket.socket()
+listener.bind(("127.0.0.1", 0))
+listener.listen()
+
+
+def request_then_stop():
+    urllib.request.urlopen(f"http://127.0.0.1:{listener.getsockname()[1]}/last").read()
+    time.sleep(0.5)  # well inside the batch processor's 5 second delay
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
+threading.Thread(target=request_then_stop, daemon=True).start()
+uvicorn.run(app, fd=listener.fileno(), log_config=None)
+"""
+
+
+def test_spans_survive_a_sigterm(otlp_endpoint: str, jaeger_query_url: str) -> None:
+    """Every deploy stops the process this way, and uvicorn dies by the signal, so
+    the SDK's own atexit flush never runs."""
+    service_name = f"py_common-it-{uuid.uuid4().hex[:8]}"
+    result = subprocess.run(  # noqa: S603 - fixed argv, this interpreter, literal script
+        [sys.executable, "-c", SIGTERM_SCRIPT, service_name, otlp_endpoint],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == -signal.SIGTERM, f"{result.stdout}\n{result.stderr}"
+
+    traces = _wait_for_traces(jaeger_query_url, service_name)
+    operations = {span["operationName"] for trace in traces for span in trace["spans"]}
+    assert "GET /last" in operations, operations
 
 
 # --- a prefork Celery worker is traced, and joins the trace of whoever sent the task --

@@ -55,10 +55,9 @@ class HttpSettings(BaseModel):
     hsts: bool = True
     hsts_max_age: int = 31536000
 
-    # Off by default: a service that already accepts large uploads would start
-    # rejecting them on upgrade. Set it once you know what your endpoints
-    # actually take; 1 MiB suits a JSON API.
-    max_body_bytes: int | None = None
+    # 1 MiB suits a JSON API. None removes the limit, but only from code: to raise it
+    # for a few upload routes, see apply_standard_middleware(body_limit_exclude_paths=).
+    max_body_bytes: int | None = 1024 * 1024
 
     # Off by default: compression changes the bytes on the wire for every
     # response a service already serves, and the win depends on what it serves
@@ -382,7 +381,7 @@ class OtelSettings(BaseModel):
     # Use FastAPI's built-in OpenTelemetry (0.142+) instead of FastAPIInstrumentor.
     # Read it in two places that must agree: create_base_app(fastapi_native=...) and
     # setup_telemetry(fastapi_native=...). Older FastAPI falls back to the instrumentor.
-    fastapi_native: bool = False
+    fastapi_native: bool = True
 
     # Metrics ride the same OTLP endpoint as traces. Kept separately switchable
     # because sampling traces down is normal, while metrics must stay complete

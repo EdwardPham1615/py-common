@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
@@ -76,6 +77,8 @@ def build_lifespan(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        from py_common.telemetry import flush_telemetry
+
         started: list[LifespanResource] = []
         grpc_started = False
 
@@ -111,5 +114,9 @@ def build_lifespan(
                     logger.info("resource_stopped", name=resource.name)
                 except Exception:
                     logger.exception("resource_stop_failed", name=resource.name)
+
+            # Last, so the spans of the shutdown itself are sent too. uvicorn dies by the
+            # signal it was sent, so nothing after the lifespan would send them.
+            await asyncio.to_thread(flush_telemetry)
 
     return lifespan

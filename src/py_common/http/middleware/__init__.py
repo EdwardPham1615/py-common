@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
@@ -89,6 +90,7 @@ def apply_standard_middleware(
     *,
     metrics: bool = True,
     redis: Redis | None = None,
+    body_limit_exclude_paths: Iterable[str] = (),
 ) -> None:
     """Attach the standard middleware stack in the correct order.
 
@@ -118,6 +120,9 @@ def apply_standard_middleware(
     ``redis`` installs :class:`IdempotencyMiddleware`. It is an argument rather
     than a setting because it is a live connection, not a value; its TTL comes
     from ``HTTP__IDEMPOTENCY_TTL_SECONDS``.
+
+    ``body_limit_exclude_paths`` names the exact paths that take large bodies
+    (``["/upload"]``), so they skip ``HTTP__MAX_BODY_BYTES``.
     """
     # Innermost of all. It buffers the request body to fingerprint it, so the
     # size check has to have run already -- installing it outside the body limit
@@ -138,7 +143,11 @@ def apply_standard_middleware(
     # unhandled exceptions into 500s -- otherwise an oversized body is reported
     # as a server error and the client is told the fault was ours.
     if settings.http.max_body_bytes is not None:
-        app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.http.max_body_bytes)
+        app.add_middleware(
+            BodySizeLimitMiddleware,
+            max_bytes=settings.http.max_body_bytes,
+            exclude_paths=body_limit_exclude_paths,
+        )
 
     # Then the timeout, so the 504 it produces travels back out through the
     # request context (request ID, access log) and the metrics layer (counted as
