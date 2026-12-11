@@ -27,6 +27,7 @@ CASES=(
   "runtime:py_common.runtime"
   "persistence:py_common.persistence"
   "migrations:py_common.persistence.migrations"
+  "phone:py_common.utils.phone"
   "profiling:py_common.telemetry.profiler"
   "worker:py_common.worker"
 )

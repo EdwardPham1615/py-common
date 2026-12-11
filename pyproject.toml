@@ -100,6 +100,9 @@ migrations = [
 cache = [
     "redis>=5.0.8",
 ]
+phone = [
+    "phonenumbers>=9.0.0",
+]
 profiling = [
     "fastapi_profiler>=1.5.0",
 ]
@@ -117,7 +120,7 @@ worker = [
     "py-common[cache,telemetry]",
 ]
 all = [
-    "py-common[http,storage,security,telemetry,grpc,runtime,persistence,migrations,cache,profiling,worker]",
+    "py-common[http,storage,security,telemetry,grpc,runtime,persistence,migrations,cache,phone,profiling,worker]",
 ]
 dev = [
     "ruff>=0.16.0",
