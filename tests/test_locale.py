@@ -29,6 +29,30 @@ def test_every_member_is_named_after_its_code(member: Country | Language) -> Non
     assert member.name == member.value.upper()
 
 
+def test_the_languages_of_a_country() -> None:
+    assert Country.VN.languages == (Language.VI,)
+    assert Country.CH.languages == (Language.DE, Language.FR, Language.IT)
+    assert [country for country in Country if not country.languages] == [Country.AQ]
+
+
+def test_the_countries_of_a_language() -> None:
+    assert Language.VI.countries == [Country.VN]
+    assert Language.DE.countries == [
+        Country.AT,
+        Country.BE,
+        Country.CH,
+        Country.DE,
+        Country.LI,
+        Country.LU,
+    ]
+    assert Language.LA.countries == []
+
+
+@pytest.mark.parametrize("locale", Locale)
+def test_the_language_of_a_locale_is_spoken_in_its_country(locale: Locale) -> None:
+    assert locale.language in locale.country.languages
+
+
 @pytest.mark.parametrize("locale", Locale)
 def test_a_locale_is_a_language_and_a_country(locale: Locale) -> None:
     assert locale == f"{locale.language}-{locale.country}"
